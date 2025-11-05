@@ -3,6 +3,7 @@ import * as constants from "../constants.js";
 const PubSub = pubsub.PubSub;
 import { BindableHTMLElement } from './lib/rubbercement.js';
 import { signals } from "../signals.js";
+import DOMPurify from './lib/purify.es.mjs';
 
 class SideBar extends BindableHTMLElement {
 
@@ -42,7 +43,7 @@ class SideBar extends BindableHTMLElement {
     var tooltipTarget = this.shadow.querySelector("#sidebar-tooltip");
     if(tooltipTarget){
       tooltipTarget.style.opacity = 1; // this gets set incorrectly at times.
-      tooltipTarget.innerHTML = tooltip;
+      tooltipTarget.innerHTML = DOMPurify.sanitize(tooltip);
     }
   }
 
