@@ -1,5 +1,6 @@
 import * as pubsub from '../src/components/lib/pubsub.js';
 import * as utils from './utils.js';
+import * as rubbercement from '../src/components/lib/rubbercement.js';
 import {
   LAVENDER,
   EXPECTED_NODE_MOUSEOVER_REGEX,
@@ -90,6 +91,73 @@ describe( "Class MapCanvas", () => {
       var sidebarTooltipText = utils.getElementText(sidebarTooltip);
       // test that the sidebar tooltip text is as expected
       expect(sidebarTooltipText).toMatch(EXPECTED_NODE_MOUSEOVER_REGEX);
+    });
+    it("should sanitize custom tooltip HTML to prevent XSS attacks", async () => {
+      var canvas = document.querySelector("esnet-map-canvas");
+
+      // Set a global flag to track if XSS payload executes
+      window.xssTestExecuted = false;
+
+      // Configure a custom tooltip with XSS payloads
+      var newOptions = JSON.parse(JSON.stringify(canvas.options));
+      newOptions.enableCustomNodeTooltip = true;
+      // Try multiple XSS vectors:
+      // 1. onerror event handler
+      // 2. onclick event handler
+      // 3. javascript: protocol
+      newOptions.customNodeTooltip = `
+        <div class="custom-tooltip">
+          <h3>\${name}</h3>
+          <img src="invalid" onerror="window.xssTestExecuted=true">
+          <a href="javascript:window.xssTestExecuted=true">Click</a>
+          <div onclick="window.xssTestExecuted=true">Clickable</div>
+        </div>
+      `;
+
+      canvas.setOptions(newOptions);
+
+      // Trigger tooltip display by hovering over a node
+      var node = document.querySelector("g.node > g.scale-container > circle");
+      let mouseoverEvent = new Event('mouseover', { bubbles: true });
+      node.dispatchEvent(mouseoverEvent);
+
+      // Wait a moment for any XSS to execute
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      // Check that XSS payload did NOT execute
+      expect(window.xssTestExecuted).toBe(false);
+
+      // Get the tooltip element and verify dangerous attributes were removed
+      const sidebarTooltip = canvas.querySelector("#sidebar-tooltip");
+      expect(sidebarTooltip).toBeTruthy();
+
+      // Check that dangerous event handlers are not present in the rendered HTML
+      const tooltipHTML = sidebarTooltip.innerHTML;
+      expect(tooltipHTML).not.toContain('onerror');
+      expect(tooltipHTML).not.toContain('onclick');
+      expect(tooltipHTML).not.toContain('javascript:');
+
+      // Verify the img tag either doesn't exist or has no onerror
+      const imgInTooltip = sidebarTooltip.querySelector('img');
+      if (imgInTooltip) {
+        expect(imgInTooltip.hasAttribute('onerror')).toBe(false);
+      }
+
+      // Verify links don't have javascript: protocol
+      const linkInTooltip = sidebarTooltip.querySelector('a');
+      if (linkInTooltip) {
+        const href = linkInTooltip.getAttribute('href');
+        expect(href).not.toContain('javascript:');
+      }
+
+      // Verify div doesn't have onclick
+      const divsInTooltip = sidebarTooltip.querySelectorAll('div');
+      divsInTooltip.forEach(div => {
+        expect(div.hasAttribute('onclick')).toBe(false);
+      });
+
+      // Cleanup
+      delete window.xssTestExecuted;
     });
     it("should have an edit mode characterized by edit buttons", async ()=>{
       var canvas = document.querySelector("esnet-map-canvas");
@@ -1756,4 +1824,132 @@ describe( "Class MapCanvas", () => {
       style = getComputedStyle(nodeB);
       expect(style.fill).toEqual("rgb(91, 180, 54)")
     })
+    it("should use nodeValueField to color nodes when configured, overriding inbound/outbound values", ()=>{
+      let canvas = document.querySelector("esnet-map-canvas");
+      let newOptions = JSON.parse(JSON.stringify(canvas.options));
+
+      // Configure node coloration to use a specific field instead of traffic
+      newOptions.layers[0].nodeThresholds = [
+        {"value": 0, "color": "#E04040"},    // Red for down (0)
+        {"value": 1, "color": "#5bb436"}     // Green for up (1)
+      ];
+      newOptions.layers[0].nodeNameMatchField = "node_name";
+      newOptions.layers[0].nodeValueField = "status";
+
+      // Traffic data with high traffic BUT status=0 (down)
+      // If working correctly, nodes should be RED (status=0)
+      // If bug exists, nodes will be GREEN (because of high traffic values)
+      let traffic = [
+          {
+            "node_name": "NodeA",
+            "status": 0,  // Down - should make node RED
+            "src_name": "NodeA",
+            "dst_name": "NodeB",
+            "in_bits": 320000000,   // High inbound traffic
+            "out_bits": 320000000   // High outbound traffic
+          },
+          {
+            "node_name": "NodeB",
+            "status": 1,  // Up - should make node GREEN
+            "src_name": "NodeB",
+            "dst_name": "NodeA",
+            "in_bits": 320000000,   // High inbound traffic
+            "out_bits": 320000000   // High outbound traffic
+          }
+      ];
+
+      let topology = [{
+          "edges": [
+            {
+              "name": "NodeA--NodeB",
+              "meta": {
+                "endpoint_identifiers": {"names": ["NodeA", "NodeB"]}
+              },
+              "coordinates": [[39, -98], [40.5, -100], [42, -102]],
+              "children": [],
+              "layer": 1
+            }
+          ],
+          "nodes": [
+              {
+                "name": "NodeA",
+                "coordinate": [39, -98],
+                "meta": {
+                  "svg": "<g><circle r='15' /><text x='20' y='4' stroke='none' fill='black'>NodeA</text></g>"
+                }
+              },
+              {
+                "name": "NodeB",
+                "coordinate": [42, -102],
+                "meta": {
+                  "svg": "<g><circle r='15' /><text x='20' y='4' stroke='none' fill='black'>NodeB</text></g>"
+                }
+              }
+          ]
+      }];
+
+      canvas.setOptions(newOptions);
+      canvas.setTopology(topology);
+      canvas.setTraffic(traffic);
+
+      // NodeA has status=0 (down), should be RED despite high traffic
+      let nodeA = canvas.querySelector(".node-NodeA circle");
+      expect(nodeA).toBeTruthy();
+      let styleA = getComputedStyle(nodeA);
+      // BUG: This test will currently FAIL because nodeValueField is not being used
+      // The node will be GREEN (rgb(91, 180, 54)) due to high traffic instead of RED
+      expect(styleA.fill).toEqual("rgb(224, 64, 64)"); // Red for down
+
+      // NodeB has status=1 (up), should be GREEN
+      let nodeB = canvas.querySelector(".node-NodeB circle");
+      expect(nodeB).toBeTruthy();
+      let styleB = getComputedStyle(nodeB);
+      expect(styleB.fill).toEqual("rgb(91, 180, 54)"); // Green for up
+    });
+    it("should provide 'edge' in renderData to renderTemplate in doEdgeMouseOver", (done) => {
+      const canvas = document.querySelector('esnet-map-canvas');
+      var newOptions = JSON.parse(JSON.stringify(canvas.options));
+      newOptions.showSidebar = false;
+      // forward.edge should be an object that corresponds to the
+      // edge data. `render()` should format this as JSON.
+      newOptions.customEdgeTooltip = "${forward.edge}";
+      canvas.setOptions(newOptions);
+
+      // Trigger a mouseover on an edge element (the first AZ edge)
+      const edgeElem = canvas.querySelector('.edge-az');
+      let mouseoverEvent = new Event('mouseover', { bubbles: true });
+      canvas.listen(signals.TOOLTIP_VISIBLE, (data)=>{
+        const edgeData = canvas.topology[0].edges[0];
+        let output = JSON.parse(data.text);
+        expect(output).toBeTruthy();
+        expect(output).toEqual(JSON.parse(JSON.stringify(edgeData)));
+        done();
+      });
+      edgeElem.dispatchEvent(mouseoverEvent);
+
+ 
+    });
+    it("should provide 'meta' in renderData to renderTemplate in doEdgeMouseOver", (done) => {
+      const canvas = document.querySelector('esnet-map-canvas');
+      var newOptions = JSON.parse(JSON.stringify(canvas.options));
+      newOptions.showSidebar = false;
+      // forward.edge should be an object that corresponds to the
+      // edge data. `render()` should format this as JSON.
+      newOptions.customEdgeTooltip = "${forward.meta}";
+      canvas.setOptions(newOptions);
+
+      // Trigger a mouseover on an edge element (the first AZ edge)
+      const edgeElem = canvas.querySelector('.edge-az');
+      let mouseoverEvent = new Event('mouseover', { bubbles: true });
+      canvas.listen(signals.TOOLTIP_VISIBLE, (data)=>{
+        const edgeData = canvas.topology[0].edges[0];
+        let output = JSON.parse(data.text);
+        expect(output).toBeTruthy();
+        expect(output).toEqual(JSON.parse(JSON.stringify(edgeData.meta)));
+        done();
+      });
+      edgeElem.dispatchEvent(mouseoverEvent);
+
+ 
+    });
 } );
