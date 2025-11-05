@@ -10,7 +10,8 @@ import * as utils from './lib/utils.js';
 import * as constants from "../constants.js";
 import * as L from "./lib/leaflet-src.esm.js";
 import { signals } from '../signals.js';
-import { render as renderTemplate } from "./lib/rubbercement.js"
+import { render as renderTemplate } from "./lib/rubbercement.js";
+import DOMPurify from './lib/purify.es.mjs';
 
 const PubSub = pubsub.PubSub;
 const PrivateMessageBus = pubsub.PrivateMessageBus;
@@ -502,13 +503,42 @@ export class MapCanvas extends BindableHTMLElement {
         }
       })
       // as a final step for nodes, convert the traffic sums to formatted labels
-      // and color the node based on the max traffic (in vs out)
-      layerTopology?.nodes?.forEach((node, nodeIdx)=>{
-        let maxTraffic = Math.max.apply(Math, [node.inTraffic, node.outTraffic]);
-        node.inValue = this._trafficFormat(node.inTraffic);
-        node.outValue = this._trafficFormat(node.outTraffic);
-        node.color = this._trafficColor(maxTraffic, layerOptions.nodeThresholds, layerOptions.color);
-      })
+      // and color the node based on either nodeValueField (if configured) or max traffic (in vs out)
+
+      // If nodeValueField is configured, use it to color nodes instead of traffic values
+      if(layerOptions.nodeValueField && layerOptions.nodeNameMatchField) {
+        // Create a map of node names to their nodeValueField values from traffic data
+        let nodeValueMap = {};
+        this._traffic?.forEach((row) => {
+          let nodeName = row[layerOptions.nodeNameMatchField];
+          if(nodeName && row[layerOptions.nodeValueField] !== undefined) {
+            nodeValueMap[nodeName] = row[layerOptions.nodeValueField];
+          }
+        });
+
+        // Apply colors based on nodeValueField values
+        layerTopology?.nodes?.forEach((node, nodeIdx) => {
+          node.inValue = this._trafficFormat(node.inTraffic);
+          node.outValue = this._trafficFormat(node.outTraffic);
+
+          // Use nodeValueField for coloring if available, otherwise fall back to max traffic
+          if(nodeValueMap.hasOwnProperty(node.name)) {
+            let nodeValue = nodeValueMap[node.name];
+            node.color = this._trafficColor(nodeValue, layerOptions.nodeThresholds, layerOptions.color);
+          } else {
+            let maxTraffic = Math.max.apply(Math, [node.inTraffic, node.outTraffic]);
+            node.color = this._trafficColor(maxTraffic, layerOptions.nodeThresholds, layerOptions.color);
+          }
+        });
+      } else {
+        // Otherwise, if we don't have nodeNameMatchField and nodeValueField, color based on max traffic
+        layerTopology?.nodes?.forEach((node, nodeIdx)=>{
+          let maxTraffic = Math.max.apply(Math, [node.inTraffic, node.outTraffic]);
+          node.inValue = this._trafficFormat(node.inTraffic);
+          node.outValue = this._trafficFormat(node.outTraffic);
+          node.color = this._trafficColor(maxTraffic, layerOptions.nodeThresholds, layerOptions.color);
+        })
+      }
     })
 
   }
@@ -1188,7 +1218,7 @@ export class MapCanvas extends BindableHTMLElement {
       return;
     }
     if(this.options.customLegend){
-      output += this.options.customLegendValue;
+      output += DOMPurify.sanitize(this.options.customLegendValue);
     } else {
       for(let i=0; i<thresholds.length; i++){
         if(i % columnLength == 0){
