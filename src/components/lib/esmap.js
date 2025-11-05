@@ -94,8 +94,8 @@ function renderEdges(g, data, ref, layerId) {
 
     var template = ref.mapCanvas.options.enableCustomEdgeTooltip ? ref.mapCanvas.options.customEdgeTooltip : defaultEdgeTooltip;
 
-    const forward = { from: d.nodeA, to: d.nodeZ, dataPoint: d.azDisplayValue };
-    const reverse = { from: d.nodeZ, to: d.nodeA, dataPoint: d.zaDisplayValue };
+    const forward = { from: d.nodeA, to: d.nodeZ, dataPoint: d.azDisplayValue, edge: d, meta: d.meta };
+    const reverse = { from: d.nodeZ, to: d.nodeA, dataPoint: d.zaDisplayValue, edge: d, meta: d.meta };
 
     let renderData = {
       forward: isAZ ? forward : reverse,
@@ -954,6 +954,7 @@ export class EsMap {
         var elem = document.createElement("div");
         elem.setAttribute("id", "tooltip-hover");
         elem.setAttribute("class", "tight-form-func tooltip-hover");
+        // already sanitized by this point
         elem.innerHTML = data.text;
 
         mapCanvas.querySelector(elemId).appendChild(elem);
