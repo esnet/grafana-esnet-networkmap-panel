@@ -9,6 +9,7 @@ export const testIds = {
     "addEdgeBtn": "d14a0c",
     "addNodeBtn": "f315a9",
     "editEdgeToggleBtn": "fdc230",
-    "editNodeToggleBtn": "f8f403"
+    "editNodeToggleBtn": "f8f403",
+    "debugColorMatchBtn": "debug-color-match"
 };
 

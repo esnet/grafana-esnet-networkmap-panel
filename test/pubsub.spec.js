@@ -95,4 +95,38 @@ describe( "PubSub Module", () => {
         PubSub.global.clearLast("test");
         expect(String(PubSub.global.last("test"))).toEqual("null");
     })
+    it("should not fire the same callback more than once when subscribed multiple times on a local bus", ()=>{
+        var elem = document.createElement("div");
+        new PrivateMessageBus(elem);
+        var count = 0;
+        var cb = () => { count++; };
+        PubSub.subscribe("test", cb, elem);
+        PubSub.subscribe("test", cb, elem);
+        PubSub.publish("test", "value", elem);
+        expect(count).toEqual(1);
+    })
+    it("should deduplicate the first subscriber using the same key as subsequent ones", ()=>{
+        // Regression test: previously the first subscriber was stored under the literal
+        // string "hash" instead of the computed hash variable, so subscribing the same
+        // callback 3 times left 2 entries ("hash" key + source-code key) and fired twice.
+        var elem = document.createElement("div");
+        new PrivateMessageBus(elem);
+        var count = 0;
+        var cb = () => { count++; };
+        PubSub.subscribe("test", cb, elem);
+        PubSub.subscribe("test", cb, elem);
+        PubSub.subscribe("test", cb, elem);
+        PubSub.publish("test", "value", elem);
+        expect(count).toEqual(1);
+    })
+    it("should fire distinct callbacks that share a topic independently", ()=>{
+        var elem = document.createElement("div");
+        new PrivateMessageBus(elem);
+        var count1 = 0, count2 = 0;
+        PubSub.subscribe("test", () => { count1++; }, elem);
+        PubSub.subscribe("test", () => { count2++; }, elem);
+        PubSub.publish("test", "value", elem);
+        expect(count1).toEqual(1);
+        expect(count2).toEqual(1);
+    })
 })

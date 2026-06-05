@@ -335,6 +335,75 @@ describe( "Class MapCanvas", () => {
       var addNodeDialog = canvas.editingInterface.shadow.querySelector("#add_edge_dialog");
       expect(window.getComputedStyle(addNodeDialog).display).toEqual("block");
     });
+    it("+Node button is visible after setEditMode('edge') with showSidebar:true", async ()=>{
+      var canvas = document.querySelector("esnet-map-canvas");
+      // OPTIONS already has showSidebar: true; explicitly set edit mode
+      canvas.setEditMode("edge");
+      var btn = canvas.editingInterface.shadow.querySelector(".tools-overlay > #add_node");
+      expect(window.getComputedStyle(btn).display).toEqual("inline-block");
+    });
+    it("+Node dialog opens when button clicked with showSidebar:true and setEditMode('edge')", async ()=>{
+      var canvas = document.querySelector("esnet-map-canvas");
+      canvas.setEditMode("edge");
+      var btn = canvas.editingInterface.shadow.querySelector(".tools-overlay > #add_node");
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: false }));
+      var dialog = canvas.editingInterface.shadow.querySelector("#add_node_dialog");
+      expect(window.getComputedStyle(dialog).display).toEqual("block");
+    });
+    it("+Node dialog opens when button clicked with showSidebar:false and setEditMode('edge')", async ()=>{
+      var canvas = document.querySelector("esnet-map-canvas");
+      // Switch to no-sidebar mode (like the bottom canvas in the demo)
+      canvas.setOptions({ ...OPTIONS, showSidebar: false });
+      canvas.setEditMode("edge");
+      var btn = canvas.editingInterface.shadow.querySelector(".tools-overlay > #add_node");
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: false }));
+      var dialog = canvas.editingInterface.shadow.querySelector("#add_node_dialog");
+      expect(window.getComputedStyle(dialog).display).toEqual("block");
+    });
+    it("with two canvases on page (sidebar + no-sidebar), +Node works on the sidebar canvas", async ()=>{
+      // This replicates the demo setup
+      var canvasSidebar = document.querySelector("esnet-map-canvas");
+      // Add second canvas (no sidebar) - same as demo
+      var canvasFloating = document.createElement("esnet-map-canvas");
+      canvasFloating.setAttribute('width', 800);
+      canvasFloating.setAttribute('height', 400);
+      document.body.appendChild(canvasFloating);
+      canvasFloating.setTopology(TOPOLOGY);
+      canvasFloating.setOptions({ ...OPTIONS, showSidebar: false });
+      canvasFloating.setEditMode("edge");
+      // Now verify sidebar canvas buttons still work
+      canvasSidebar.setEditMode("edge");
+      var btn = canvasSidebar.editingInterface.shadow.querySelector(".tools-overlay > #add_node");
+      expect(window.getComputedStyle(btn).display).toEqual("inline-block");
+      // Check: does EDIT_NODE_DIALOG_VISIBLE have a listener on the sidebar canvas's bus?
+      const sidebarBus = canvasSidebar.pubsub;
+      const editNodeDialogListeners = sidebarBus.topics[signals.private.EDIT_NODE_DIALOG_VISIBLE];
+      expect(editNodeDialogListeners).not.toBeUndefined();
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: false }));
+      var dialog = canvasSidebar.editingInterface.shadow.querySelector("#add_node_dialog");
+      expect(window.getComputedStyle(dialog).display).toEqual("block");
+      canvasFloating.remove();
+    });
+    it("with two canvases in different edit modes, each canvas shows/hides its own buttons independently", async ()=>{
+      // Regression test: CSS button visibility rules were unscoped, so the floating
+      // canvas's `display: none` rule would override the sidebar canvas's `display: inline-block`
+      // for all .edit-mode-only buttons in the document.
+      var canvasSidebar = document.querySelector("esnet-map-canvas");
+      var canvasFloating = document.createElement("esnet-map-canvas");
+      canvasFloating.setAttribute('width', 800);
+      canvasFloating.setAttribute('height', 400);
+      document.body.appendChild(canvasFloating);
+      canvasFloating.setTopology(TOPOLOGY);
+      canvasFloating.setOptions({ ...OPTIONS, showSidebar: false });
+      // sidebar in edit mode, floating is NOT
+      canvasSidebar.setEditMode("edge");
+      // canvasFloating stays with setEditMode(null) from setEditModeFromUrl
+      var sidebarBtn = canvasSidebar.editingInterface.shadow.querySelector(".tools-overlay > #add_node");
+      var floatingBtn = canvasFloating.editingInterface.shadow.querySelector(".tools-overlay > #add_node");
+      expect(window.getComputedStyle(sidebarBtn).display).toEqual("inline-block");
+      expect(window.getComputedStyle(floatingBtn).display).toEqual("none");
+      canvasFloating.remove();
+    });
     it("should allow users to add an edge control point on double-click", async ()=>{
       // enter editing mode
       var canvas = document.querySelector("esnet-map-canvas");
@@ -1613,8 +1682,11 @@ describe( "Class MapCanvas", () => {
       var canvas = document.querySelector("esnet-map-canvas");
       let newOptions = JSON.parse(JSON.stringify(canvas.options));
       newOptions.topologySource = "url";
-      let targetUrl = "http://test.example.com/path/to/topology";
-      let secondTargetUrl = "http://test.example.com/path/to/another/topology";
+      // Use revoked blob URLs so fetch() fails immediately without a network timeout
+      let targetUrl = URL.createObjectURL(new Blob(['']));
+      URL.revokeObjectURL(targetUrl);
+      let secondTargetUrl = URL.createObjectURL(new Blob(['']));
+      URL.revokeObjectURL(secondTargetUrl);
       newOptions.configurationUrl = targetUrl;
 
       let failures = {};
@@ -1712,7 +1784,9 @@ describe( "Class MapCanvas", () => {
       let newOptions = JSON.parse(JSON.stringify(canvas.options));
       newOptions.topologySource = "layerurls";
       let targetUrl = "data:text/plain;charset=utf-8;base64,eyJlZGdlcyI6IFsNCiAgew0KICAgICJuYW1lIjogIkEtLUIiLA0KICAgICJtZXRhIjogeyAiZW5kcG9pbnRfaWRlbnRpZmllcnMiOiB7Im5hbWVzIjogWyJBIiwgIkIiXSB9IH0sDQogICAgImNvb3JkaW5hdGVzIjogW1szOSwgLTk4XSwgWzM5LCAtOTddXQ0KICB9LA0KICB7DQogICAgIm5hbWUiOiAiQS0tQyIsDQogICAgIm1ldGEiOiB7ICJlbmRwb2ludF9pZGVudGlmaWVycyI6IHsibmFtZXMiOiBbIkEiLCAiQyJdIH0gfSwNCiAgICAiY29vcmRpbmF0ZXMiOiBbWzM5LCAtOThdLCBbMzgsIC05N11dDQogIH0NCl0sDQoibm9kZXMiOiBbDQogIHsibmFtZSI6ICJBIiwgIm1ldGEiOiB7InN2ZyI6ICIiIH0sICJjb29yZGluYXRlIjogWzM5LCAtOThdfSwNCiAgeyJuYW1lIjogIkIiLCAibWV0YSI6IHsic3ZnIjogIiIgfSwgImNvb3JkaW5hdGUiOiBbMzksIC05N119LA0KICB7Im5hbWUiOiAiQyIsICJtZXRhIjogeyJzdmciOiAiIiB9LCAiY29vcmRpbmF0ZSI6IFszOCwgLTk3XX0NCl0gfQ==";
-      let targetUrl2 = "http://test.example.com/path/to/layertopology2";
+      // Use a revoked blob URL so fetch() fails immediately without a network timeout
+      let targetUrl2 = URL.createObjectURL(new Blob(['']));
+      URL.revokeObjectURL(targetUrl2);
       newOptions.layers[0].remoteUrl = targetUrl;
       newOptions.layers[1].remoteUrl = targetUrl2;
       let failures = {};
@@ -1950,6 +2024,777 @@ describe( "Class MapCanvas", () => {
       });
       edgeElem.dispatchEvent(mouseoverEvent);
 
- 
+
+    });
+    it("should create an edge correctly between nodes whose names contain spaces", (done) => {
+      var canvas = document.querySelector("esnet-map-canvas");
+      var newTopology = [{
+        "edges": [],
+        "nodes": [
+          {
+            "name": "Node Alpha",
+            "meta": {},
+            "coordinate": [39.02, -105.99],
+            "color": LAVENDER,
+          },
+          {
+            "name": "Node Beta",
+            "meta": {},
+            "coordinate": [34.59, -96.06],
+            "color": LAVENDER,
+          }
+        ]
+      }];
+      canvas.setTopology(newTopology);
+      canvas.setEditMode("edge");
+
+      // open the add-edge dialog
+      var addEdgeBtn = canvas.editingInterface.shadow.querySelector("#add_edge");
+      addEdgeBtn.dispatchEvent(new Event('click', { bubbles: false }));
+
+      // select source and destination from the dropdowns
+      var srcSelect = canvas.editingInterface.shadow.querySelector("#node_source");
+      var dstSelect = canvas.editingInterface.shadow.querySelector("#node_destination");
+
+      // verify the option values round-trip correctly (this fails when value is unquoted)
+      var srcOptions = Array.from(srcSelect.options).map(o => o.value);
+      expect(srcOptions).toContain("Node Alpha");
+      expect(srcOptions).toContain("Node Beta");
+
+      srcSelect.value = "Node Alpha";
+      dstSelect.value = "Node Beta";
+
+      canvas.listen(signals.EDGE_CREATED, (data) => {
+        expect(data.source).toEqual("Node Alpha");
+        expect(data.destination).toEqual("Node Beta");
+        // coordinates should not be null — they should match the node coordinates
+        const edge = data.edge;
+        expect(edge.coordinates[0]).not.toBeNull();
+        expect(edge.coordinates[1]).not.toBeNull();
+        expect(edge.coordinates[0]).toEqual([39.02, -105.99]);
+        expect(edge.coordinates[1]).toEqual([34.59, -96.06]);
+        done();
+      });
+
+      var createEdgeBtn = canvas.editingInterface.shadow.querySelector("#create_edge");
+      createEdgeBtn.dispatchEvent(new Event('click', { bubbles: false }));
+    });
+    it("should interpolate ${name} in meta.svg using renderTemplate", () => {
+      var canvas = document.querySelector("esnet-map-canvas");
+      var newTopology = [{
+        "edges": [],
+        "nodes": [{
+          "name": "SvgTemplateNode",
+          "meta": { "svg": "<g><rect y='-4' x='-4' height='8' width='8'></rect><text x='8' y='4'>${name}</text></g>" },
+          "coordinate": [39.02, -105.99],
+          "color": LAVENDER,
+        }]
+      }];
+      canvas.setTopology(newTopology);
+      var nodeText = canvas.querySelector(".node-SvgTemplateNode text");
+      expect(nodeText).toBeTruthy();
+      expect(nodeText.textContent).toEqual("SvgTemplateNode");
+    });
+    it("should interpolate ${meta.*} fields in meta.svg using renderTemplate", () => {
+      var canvas = document.querySelector("esnet-map-canvas");
+      var newTopology = [{
+        "edges": [],
+        "nodes": [{
+          "name": "MetaNode",
+          "meta": {
+            "svg": "<g><text x='8' y='4'>${meta.display_name}</text></g>",
+            "display_name": "My Display Name",
+          },
+          "coordinate": [39.02, -105.99],
+          "color": LAVENDER,
+        }]
+      }];
+      canvas.setTopology(newTopology);
+      var nodeText = canvas.querySelector(".node-MetaNode text");
+      expect(nodeText).toBeTruthy();
+      expect(nodeText.textContent).toEqual("My Display Name");
+    });
+    it("should interpolate ${color}, ${inValue}, ${outValue} in meta.svg using renderTemplate", () => {
+      var canvas = document.querySelector("esnet-map-canvas");
+      var newTopology = [{
+        "edges": [],
+        "nodes": [{
+          "name": "ValuesNode",
+          "meta": { "svg": "<g><text>${color} ${inValue} ${outValue}</text></g>" },
+          "coordinate": [39.02, -105.99],
+          "color": "#aabbcc",
+          "inValue": "10 Gbps",
+          "outValue": "5 Gbps",
+        }]
+      }];
+      canvas.setTopology(newTopology);
+      var nodeText = canvas.querySelector(".node-ValuesNode text");
+      expect(nodeText).toBeTruthy();
+      expect(nodeText.textContent).toEqual("#aabbcc 10 Gbps 5 Gbps");
+    });
+    it("should fall back to a circle when meta.svg is absent", () => {
+      var canvas = document.querySelector("esnet-map-canvas");
+      var newTopology = [{
+        "edges": [],
+        "nodes": [{
+          "name": "CircleNode",
+          "meta": {},
+          "coordinate": [39.02, -105.99],
+          "color": LAVENDER,
+        }]
+      }];
+      canvas.setTopology(newTopology);
+      var nodeCircle = canvas.querySelector(".node-CircleNode circle");
+      expect(nodeCircle).toBeTruthy();
+    });
+    it("should interpolate ${self.*} (alias for node) in meta.svg using renderTemplate", () => {
+      var canvas = document.querySelector("esnet-map-canvas");
+      var newTopology = [{
+        "edges": [],
+        "nodes": [{
+          "name": "SelfNode",
+          "meta": { "svg": "<g><text>${self.name}</text></g>" },
+          "coordinate": [39.02, -105.99],
+          "color": LAVENDER,
+        }]
+      }];
+      canvas.setTopology(newTopology);
+      var nodeText = canvas.querySelector(".node-SelfNode text");
+      expect(nodeText).toBeTruthy();
+      expect(nodeText.textContent).toEqual("SelfNode");
     });
 } );
+
+describe("debug traffic-match diagnostics", () => {
+  var canvas;
+  beforeEach(() => {
+    canvas = document.createElement("esnet-map-canvas");
+    canvas.setAttribute("width", 800);
+    canvas.setAttribute("height", 400);
+    document.body.appendChild(canvas);
+    canvas.setTopology(TOPOLOGY);
+    canvas.setOptions(OPTIONS);
+  });
+  afterEach(() => {
+    canvas.remove();
+  });
+
+  it("debugMatchData returns an empty array before any traffic is set", () => {
+    expect(canvas.debugMatchData).toEqual([]);
+  });
+
+  it("debugMatchData is populated after setTraffic with one layer entry", () => {
+    canvas.setTraffic(TRAFFIC_DATA);
+    expect(canvas.debugMatchData.length).toBeGreaterThanOrEqual(1);
+    const layer = canvas.debugMatchData[0];
+    expect(layer).toBeDefined();
+    expect(layer.matchedRows).toBeDefined();
+    expect(layer.unmatchedRows).toBeDefined();
+    expect(layer.nodeContributions).toBeDefined();
+    expect(layer.edgeHash).toBeDefined();
+  });
+
+  it("setTopology re-runs traffic matching so a newly added edge gets its traffic values", () => {
+    // Traffic row for D→A won't match initially because D is not in the topology
+    const trafficWithD = [...TRAFFIC_DATA, { src_name: "D", dst_name: "A", in_bits: 500, out_bits: 200 }];
+    canvas.setTraffic(trafficWithD);
+    const before = canvas.debugMatchData[0];
+    expect(before.unmatchedRows.find(r => r.srcValue === "D" && r.dstValue === "A")).toBeDefined();
+
+    // Now add D node + D--A edge to the topology
+    const newTopo = JSON.parse(JSON.stringify(TOPOLOGY));
+    newTopo[0].nodes.push({ name: "D", coordinate: [35, -100], meta: {} });
+    newTopo[0].edges.push({
+      name: "D--A",
+      meta: { endpoint_identifiers: { names: ["D", "A"] } },
+      coordinates: [[35, -100], [39.02, -105.99]],
+      children: [], azColor: "green", zaColor: "green", layer: 1
+    });
+    canvas.setTopology(newTopo);
+
+    // After setTopology, traffic should be re-matched and the D--A edge should have values
+    const after = canvas.debugMatchData[0];
+    const matched = after.matchedRows.find(r => r.matchedEdge === "D--A");
+    expect(matched).toBeDefined();
+    expect(matched.azValue).toEqual(500);
+    expect(after.unmatchedRows.find(r => r.srcValue === "D" && r.dstValue === "A")).toBeUndefined();
+  });
+
+  it("forward match is recorded with matchedBy='forward' and correct edge name", () => {
+    canvas.setTraffic(TRAFFIC_DATA);
+    const layer = canvas.debugMatchData[0];
+    // TRAFFIC_DATA[0] = { src_name: "A", dst_name: "B", ... } → matches A--B forward
+    const match = layer.matchedRows.find(r => r.srcValue === "A" && r.dstValue === "B");
+    expect(match).toBeDefined();
+    expect(match.matchedBy).toEqual("forward");
+    expect(match.matchedEdge).toEqual("A--B");
+    expect(match.reversed).toBe(false);
+  });
+
+  it("reverse match is recorded with matchedBy='reverse' and reversed=true", () => {
+    // row { src_name: "C", dst_name: "A" } matches A--C via reverse selector
+    canvas.setTraffic(TRAFFIC_DATA);
+    const layer = canvas.debugMatchData[0];
+    const match = layer.matchedRows.find(r => r.srcValue === "C" && r.dstValue === "A");
+    expect(match).toBeDefined();
+    expect(match.matchedBy).toEqual("reverse");
+    expect(match.matchedEdge).toEqual("A--C");
+    expect(match.reversed).toBe(true);
+  });
+
+  it("singleIdNodeOnly match is recorded when src matches a node name but no edge", () => {
+    // src "A" matches nodeHash["A"] (node exists) but no edge has "A" as sole endpoint
+    // dstField value "NO_EDGE" doesn't match anything → uses dummy-edge path
+    canvas.setTraffic([{ src_name: "A", dst_name: "NO_EDGE", in_bits: 5, out_bits: 10 }]);
+    const layer = canvas.debugMatchData[0];
+    const match = layer.matchedRows.find(r => r.srcValue === "A" && r.matchedBy === "singleIdNodeOnly");
+    expect(match).toBeDefined();
+    expect(match.matchedBy).toEqual("singleIdNodeOnly");
+  });
+
+  it("unmatched rows are captured with all three attempted selectors", () => {
+    canvas.setTraffic([{ src_name: "MISSING", dst_name: "ALSO_MISSING", in_bits: 1, out_bits: 1 }]);
+    const layer = canvas.debugMatchData[0];
+    expect(layer.unmatchedRows.length).toBe(1);
+    const row = layer.unmatchedRows[0];
+    expect(row.srcValue).toEqual("MISSING");
+    expect(row.dstValue).toEqual("ALSO_MISSING");
+    expect(row.selectors.forward).toEqual("MISSING--ALSO_MISSING");
+    expect(row.selectors.reverse).toEqual("ALSO_MISSING--MISSING");
+    expect(row.selectors.singleId).toEqual("MISSING");
+  });
+
+  it("near-misses are detected when one end of a traffic row matches an edge endpoint", () => {
+    // src "A_TYPO" doesn't exist as a node, so it can't match via singleIdNodeOnly.
+    // dst "B" matches Z-end of edge A--B, so a near-miss should be reported.
+    canvas.setTraffic([{ src_name: "A_TYPO", dst_name: "B", in_bits: 1, out_bits: 1 }]);
+    const layer = canvas.debugMatchData[0];
+    expect(layer.unmatchedRows.length).toBe(1);
+    const nearMisses = layer.unmatchedRows[0].nearMisses;
+    expect(nearMisses).toBeDefined();
+    expect(nearMisses.length).toBeGreaterThan(0);
+    // at least one near-miss should mention edge A--B (dst "B" matches its Z-end)
+    const mention = nearMisses.find(nm => nm.edgeKey === "A--B");
+    expect(mention).toBeDefined();
+  });
+
+  it("case-insensitive near-miss is detected", () => {
+    // lowercase of "a--b" matches "A--B" case-insensitively
+    canvas.setTraffic([{ src_name: "a", dst_name: "b", in_bits: 1, out_bits: 1 }]);
+    const layer = canvas.debugMatchData[0];
+    const unmatched = layer.unmatchedRows[0];
+    expect(unmatched).toBeDefined();
+    const caseNearMiss = unmatched.nearMisses.find(nm => nm.edgeKey === "A--B" && nm.reason.includes("case-insensitive"));
+    expect(caseNearMiss).toBeDefined();
+  });
+
+  it("nodeContributions in-addends sum exactly to node.inTraffic", () => {
+    canvas.setTraffic(TRAFFIC_DATA);
+    const layer = canvas.debugMatchData[0];
+    const topo = canvas.topology;
+    // node A: inTraffic = 1 (A--B row 0) + 100 (A--C row 2, reversed → values.in = out_bits = 100) = 101
+    const nodeA = topo[0].nodes.find(n => n.name === "A");
+    const contribA = layer.nodeContributions["A"];
+    expect(contribA).toBeDefined();
+    const computedIn = contribA.in.reduce((s, e) => s + e.value, 0);
+    expect(computedIn).toEqual(nodeA.inTraffic);
+  });
+
+  it("nodeContributions out-addends sum exactly to node.outTraffic", () => {
+    canvas.setTraffic(TRAFFIC_DATA);
+    const layer = canvas.debugMatchData[0];
+    const topo = canvas.topology;
+    const nodeA = topo[0].nodes.find(n => n.name === "A");
+    const contribA = layer.nodeContributions["A"];
+    const computedOut = contribA.out.reduce((s, e) => s + e.value, 0);
+    expect(computedOut).toEqual(nodeA.outTraffic);
+  });
+
+  it("nodeContributions are mathematically correct for all nodes", () => {
+    canvas.setTraffic(TRAFFIC_DATA);
+    const layer = canvas.debugMatchData[0];
+    const topo = canvas.topology;
+    topo[0].nodes.forEach(node => {
+      const contrib = layer.nodeContributions[node.name];
+      if (!contrib) return; // node not connected to any matched edge
+      const computedIn = contrib.in.reduce((s, e) => s + e.value, 0);
+      const computedOut = contrib.out.reduce((s, e) => s + e.value, 0);
+      expect(computedIn).withContext(`${node.name} inTraffic`).toEqual(node.inTraffic);
+      expect(computedOut).withContext(`${node.name} outTraffic`).toEqual(node.outTraffic);
+    });
+  });
+
+  it("reversed match contributes swapped values to Z node contributions", () => {
+    // row C→A matches A--C in reverse; for nodeZ (C): in += values.out = in_bits=1
+    canvas.setTraffic([{ src_name: "C", dst_name: "A", in_bits: 7, out_bits: 13 }]);
+    const layer = canvas.debugMatchData[0];
+    // edge A--C matched in reverse: values = { in: out_bits=13, out: in_bits=7 }
+    // nodeA (A): in += 13, out += 7
+    // nodeZ (C): out += 13, in += 7
+    const contribC = layer.nodeContributions["C"];
+    expect(contribC).toBeDefined();
+    expect(contribC.in[0].value).toEqual(7);  // in_bits (because Z-node gets in from values.out=7)
+    expect(contribC.out[0].value).toEqual(13); // out_bits (Z-node gets out from values.in=13)
+  });
+
+  it("availableEndpointIds lists all endpoint_identifier keys from edges", () => {
+    var multiKeyTopology = [{
+      edges: [{
+        name: "A--B",
+        meta: { endpoint_identifiers: { names: ["A","B"], pops: ["CHI","NYC"] } },
+        coordinates: [[39,-105],[34,-96]]
+      }],
+      nodes: [
+        { name: "A", meta: {}, coordinate: [39,-105] },
+        { name: "B", meta: {}, coordinate: [34,-96] }
+      ]
+    }];
+    canvas.setTopology(multiKeyTopology);
+    canvas.setTraffic(TRAFFIC_DATA);
+    const layer = canvas.debugMatchData[0];
+    expect(layer.availableEndpointIds).toContain("names");
+    expect(layer.availableEndpointIds).toContain("pops");
+  });
+
+  it("edgeHash snapshot contains the correct match keys", () => {
+    canvas.setTraffic(TRAFFIC_DATA);
+    const layer = canvas.debugMatchData[0];
+    expect(Object.keys(layer.edgeHash)).toContain("A--B");
+    expect(Object.keys(layer.edgeHash)).toContain("B--C");
+    expect(Object.keys(layer.edgeHash)).toContain("A--C");
+  });
+
+  it("debug overlay element exists in the editing interface shadow", () => {
+    canvas.setEditMode("edge");
+    const overlay = canvas.editingInterface.shadow.querySelector("#debug_overlay");
+    expect(overlay).not.toBeNull();
+    expect(overlay instanceof HTMLElement).toBe(true);
+  });
+
+  it("overlay is hidden before showDebugOverlay is called", () => {
+    canvas.setEditMode("edge");
+    const overlay = canvas.editingInterface.shadow.querySelector("#debug_overlay");
+    // The overlay element exists but the internal modal should be display:none
+    const modal = overlay.querySelector ? overlay.querySelector(".overlay") : null;
+    // If rendered, it should be none; if not yet rendered that's also fine.
+    if (modal) {
+      expect(window.getComputedStyle(modal).display).toEqual("none");
+    } else {
+      expect(modal).toBeNull(); // not yet rendered = hidden
+    }
+  });
+
+  it("overlay shows summary with counts when toggled on with no selection", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    // Summary mode: shows layer counts and prompt to click a node/edge
+    expect(html).toContain("Matched:");
+    expect(html).toContain("Unmatched:");
+    expect(html).toContain("Click a node or edge");
+  });
+
+  it("close button hides the overlay", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    // find the close button in the overlay's shadow and click it
+    const closeBtn = overlay.querySelector("#debug_close");
+    expect(closeBtn).not.toBeNull();
+    closeBtn.click();
+    // After clicking close, the debug-panel should be gone (shadow cleared)
+    const panel = overlay.querySelector(".debug-panel");
+    expect(panel).toBeNull();
+  });
+
+  it("node contribution breakdown shown after selecting a node", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    // Emit a normal-mode node selection for node "A"
+    canvas.emit(signals.SELECTION_SET, { selection: { name: "A" }, layer: 0, type: "node" });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    // Node context: should show contributing edge A--B
+    expect(html).toContain("Node: A");
+    expect(html).toContain("A--B");
+  });
+
+  it("edge context shown after SELECTION_SET with type edge", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    canvas.emit(signals.SELECTION_SET, {
+      selection: { name: "A--B", nodeA: "A", nodeZ: "B", _matchname: "A--B" },
+      layer: 0, type: "edge"
+    });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    // Edge context: shows edge name, field config, matched traffic
+    expect(html).toContain("Edge: A--B");
+    expect(html).toContain("srcField");
+    expect(html).toContain("dstField");
+  });
+
+  it("edge context shown after EDIT_SELECTION_SET with type edges", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    // Simulate an edit-mode edge selection
+    canvas.emit(signals.private.EDIT_SELECTION_SET, {
+      object: { name: "A--B", nodeA: "A", nodeZ: "B", _matchname: "A--B" },
+      index: 0, layer: 0, type: "edges"
+    });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    expect(html).toContain("Edge: A--B");
+  });
+
+  it("edit-mode selection takes priority over normal-mode selection", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    // Set a normal-mode selection first
+    canvas.emit(signals.SELECTION_SET, { selection: { name: "A" }, layer: 0, type: "node" });
+    // Then set an edit-mode selection for a different edge — this should take over
+    canvas.emit(signals.private.EDIT_SELECTION_SET, {
+      object: { name: "B--C", nodeA: "B", nodeZ: "C", _matchname: "B--C" },
+      index: 1, layer: 0, type: "edges"
+    });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    // Edit-mode edge B--C should dominate
+    expect(html).toContain("Edge: B--C");
+    expect(html).not.toContain("Node: A");
+  });
+
+  it("toggle off: second showDebugOverlay call hides the panel", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    // Panel should be visible
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    expect(overlay.querySelector(".debug-panel")).not.toBeNull();
+    // Toggle off
+    editingInterface.showDebugOverlay({});
+    expect(overlay.querySelector(".debug-panel")).toBeNull();
+    expect(editingInterface._debugActive).toBe(false);
+  });
+
+  it("SELECTION_CLEARED with no edit-mode selection reverts to summary view", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    // Select node A via normal mode
+    canvas.emit(signals.SELECTION_SET, { selection: { name: "A" }, layer: 0, type: "node" });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    expect(overlay.innerHTML).toContain("Node: A");
+    // Clear selection
+    canvas.emit(signals.SELECTION_CLEARED, null);
+    // Should revert to summary
+    expect(overlay.innerHTML).toContain("Click a node or edge");
+    expect(overlay.innerHTML).not.toContain("Node: A");
+  });
+
+  it("unmatched rows mentioning selected node appear in node context", () => {
+    canvas.setEditMode("edge");
+    // Add a traffic row that mentions node "A" but doesn't match any edge
+    canvas.setTraffic([{ src_name: "A", dst_name: "NO_EDGE", in_bits: 5, out_bits: 10 }]);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    canvas.emit(signals.SELECTION_SET, { selection: { name: "A" }, layer: 0, type: "node" });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    // The unmatched section mentions "A" since it's in srcValue
+    // The row is matched via singleIdNodeOnly, so it appears in "Matched rows via this node"
+    expect(html).toContain("Node: A");
+  });
+
+  it("near-miss rows for selected edge appear in edge context", () => {
+    canvas.setEditMode("edge");
+    // Add a near-miss traffic row: dst "B" matches Z-end of A--B but src "A_TYPO" doesn't
+    canvas.setTraffic([{ src_name: "A_TYPO", dst_name: "B", in_bits: 1, out_bits: 1 }]);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    canvas.emit(signals.SELECTION_SET, {
+      selection: { name: "A--B", nodeA: "A", nodeZ: "B", _matchname: "A--B" },
+      layer: 0, type: "edge"
+    });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    expect(html).toContain("Edge: A--B");
+    expect(html).toContain("Near-miss");
+    expect(html).toContain("A_TYPO");
+  });
+
+  // ── z-index and reposition ──────────────────────────────────────────────────
+
+  it("debug panel z-index is below floating tooltip z-index (200 < 300)", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const style = overlay.querySelector("style");
+    expect(style).not.toBeNull();
+    // Panel must use z-index 200, tooltip uses 300 — panel must not exceed 200
+    expect(style.textContent).toContain("z-index: 200");
+    expect(style.textContent).not.toContain("z-index: 500");
+  });
+
+  it("reposition() updates panel position without re-rendering content", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    // Give the panel a context so reposition has something to work with
+    canvas.emit(signals.SELECTION_SET, { selection: { name: "A" }, layer: 0, type: "node" });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const panel = overlay.querySelector(".debug-panel");
+    expect(panel).not.toBeNull();
+    // Capture content before reposition
+    const contentBefore = panel.innerHTML;
+    // Reposition must not wipe content (no full re-render)
+    overlay.reposition();
+    expect(panel.innerHTML).toEqual(contentBefore);
+    // The same element must still be in the DOM (not replaced)
+    expect(overlay.querySelector(".debug-panel")).toBe(panel);
+  });
+
+  it("reposition() with no selection (summary mode) is a no-op", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    // Summary mode — no context, reposition should not throw
+    expect(() => overlay.reposition()).not.toThrow();
+    // Panel should still be present
+    expect(overlay.querySelector(".debug-panel")).not.toBeNull();
+  });
+
+  // ── Threshold display ───────────────────────────────────────────────────────
+
+  it("threshold swatches appear in summary mode when thresholds are set", () => {
+    canvas.setEditMode("edge");
+    canvas.setOptions({ ...OPTIONS, thresholds: [
+      { value: 0,   color: "#00cc44" },
+      { value: 100, color: "#ffcc00" },
+      { value: 500, color: "#ff4400" },
+    ]});
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    expect(html).toContain("Edge thresholds");
+    expect(html).toContain("#00cc44");
+    expect(html).toContain("#ffcc00");
+    expect(html).toContain("#ff4400");
+    // class="threshold-swatch" only appears in rendered elements, not in CSS rules
+    expect(html).toContain('class="threshold-swatch"');
+  });
+
+  it("threshold swatches appear in edge context", () => {
+    canvas.setEditMode("edge");
+    canvas.setOptions({ ...OPTIONS, thresholds: [
+      { value: 0,   color: "#aabbcc" },
+      { value: 999, color: "#ddeeff" },
+    ]});
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    canvas.emit(signals.SELECTION_SET, {
+      selection: { name: "A--B", nodeA: "A", nodeZ: "B", _matchname: "A--B" },
+      layer: 0, type: "edge"
+    });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    expect(html).toContain("Edge: A--B");
+    expect(html).toContain("Edge thresholds");
+    expect(html).toContain("#aabbcc");
+    expect(html).toContain("#ddeeff");
+    // Node thresholds must not appear in edge context
+    expect(html).not.toContain("Node thresholds");
+  });
+
+  it("threshold swatches appear in node context (uses nodeThresholds, not global)", () => {
+    canvas.setEditMode("edge");
+    // nodeThresholds on layer 0 drives node coloring; global thresholds are for edges
+    const nodeThresholds = [{ value: 0, color: "#112233" }, { value: 500, color: "#445566" }];
+    canvas.setOptions({ ...OPTIONS, layers: [{ ...OPTIONS.layers[0], nodeThresholds }, ...OPTIONS.layers.slice(1)] });
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    canvas.emit(signals.SELECTION_SET, { selection: { name: "A" }, layer: 0, type: "node" });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    expect(html).toContain("Node: A");
+    expect(html).toContain("Node thresholds");
+    expect(html).toContain("#112233");
+    expect(html).toContain("#445566");
+    // Edge thresholds should NOT appear in node context
+    expect(html).not.toContain("Edge thresholds");
+  });
+
+  it("no threshold section rendered when no thresholds configured", () => {
+    canvas.setEditMode("edge");
+    // OPTIONS has no thresholds — no swatch elements should appear
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    // class="threshold-swatch" only appears in rendered elements, not in CSS class names
+    expect(html).not.toContain('class="threshold-swatch"');
+  });
+
+  // ── Thousands separators and threshold icons in contributions ─────────────────
+
+  it("thousands separators appear in node contribution values", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic([{ src_name: "A", dst_name: "B", in_bits: 1234567, out_bits: 9876543 }]);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    canvas.emit(signals.SELECTION_SET, { selection: { name: "A" }, layer: 0, type: "node" });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    // Formatted with commas
+    expect(html).toContain("1,234,567");
+    expect(html).toContain("9,876,543");
+  });
+
+  it("thousands separators appear in edge matched row AZ/ZA values", () => {
+    canvas.setEditMode("edge");
+    canvas.setTraffic([{ src_name: "A", dst_name: "B", in_bits: 1234567, out_bits: 9876543 }]);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    canvas.emit(signals.SELECTION_SET, {
+      selection: { name: "A--B", nodeA: "A", nodeZ: "B", _matchname: "A--B" },
+      layer: 0, type: "edge"
+    });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    expect(html).toContain("1,234,567");
+    expect(html).toContain("9,876,543");
+  });
+
+  it("threshold color icon appears next to node contribution matching a threshold", () => {
+    canvas.setEditMode("edge");
+    // nodeThresholds on layer 0 drives node coloring — swatches must match these, not global thresholds
+    const nodeThresholds = [{ value: 0, color: "#aaaaaa" }, { value: 1000000, color: "#bb0000" }];
+    canvas.setOptions({ ...OPTIONS, layers: [{ ...OPTIONS.layers[0], nodeThresholds }, ...OPTIONS.layers.slice(1)] });
+    // in_bits=1234567 (>= 1000000 → #bb0000), out_bits=500 (>= 0 → #aaaaaa)
+    canvas.setTraffic([{ src_name: "A", dst_name: "B", in_bits: 1234567, out_bits: 500 }]);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    canvas.emit(signals.SELECTION_SET, { selection: { name: "A" }, layer: 0, type: "node" });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    // Contribution swatches use both classes
+    expect(html).toContain('class="threshold-swatch contrib-swatch"');
+    // in-bound (1234567) → #bb0000 node threshold
+    expect(html).toContain('style="background:#bb0000"');
+    // out-bound (500) → #aaaaaa node threshold
+    expect(html).toContain('style="background:#aaaaaa"');
+  });
+
+  it("no contribution swatch when nodeThresholds not configured (nodes use default color)", () => {
+    canvas.setEditMode("edge");
+    // Global thresholds only — no nodeThresholds — so nodes are default-colored, no swatch
+    canvas.setOptions({ ...OPTIONS, thresholds: [{ value: 0, color: "#ff0000" }] });
+    canvas.setTraffic([{ src_name: "A", dst_name: "B", in_bits: 1234567, out_bits: 500 }]);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    canvas.emit(signals.SELECTION_SET, { selection: { name: "A" }, layer: 0, type: "node" });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    // No node threshold swatches should appear in contributions
+    expect(html).not.toContain('class="threshold-swatch contrib-swatch"');
+  });
+
+  it("threshold color icon appears in edge context node contributions", () => {
+    canvas.setEditMode("edge");
+    const nodeThresholds = [{ value: 0, color: "#cccccc" }, { value: 1000000, color: "#dd0000" }];
+    canvas.setOptions({ ...OPTIONS, layers: [{ ...OPTIONS.layers[0], nodeThresholds }, ...OPTIONS.layers.slice(1)] });
+    canvas.setTraffic([{ src_name: "A", dst_name: "B", in_bits: 2000000, out_bits: 100 }]);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    canvas.emit(signals.SELECTION_SET, {
+      selection: { name: "A--B", nodeA: "A", nodeZ: "B", _matchname: "A--B" },
+      layer: 0, type: "edge"
+    });
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+    const html = overlay.innerHTML;
+    // Edge context node contributions also use nodeThresholds for swatches
+    expect(html).toContain('class="threshold-swatch contrib-swatch"');
+    expect(html).toContain('style="background:#dd0000"');
+  });
+
+  it("debug overlay updates when topology changes: TOPOLOGY_UPDATED triggers overlay refresh", () => {
+    canvas.setEditMode("edge");
+    const trafficWithD = [...TRAFFIC_DATA, { src_name: "D", dst_name: "A", in_bits: 500, out_bits: 200 }];
+    canvas.setTraffic(trafficWithD);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    const overlay = editingInterface.shadow.querySelector("#debug_overlay");
+
+    // Before: D→A is unmatched (no D--A edge in topology)
+    expect(canvas.debugMatchData[0].unmatchedRows.find(r => r.srcValue === "D")).toBeDefined();
+    // Summary view shows unmatched count
+    expect(overlay.innerHTML).toContain("Unmatched:");
+
+    // Add D node + D--A edge
+    const newTopo = JSON.parse(JSON.stringify(TOPOLOGY));
+    newTopo[0].nodes.push({ name: "D", coordinate: [35, -100], meta: {} });
+    newTopo[0].edges.push({
+      name: "D--A",
+      meta: { endpoint_identifiers: { names: ["D", "A"] } },
+      coordinates: [[35, -100], [39.02, -105.99]],
+      children: [], azColor: "green", zaColor: "green", layer: 1
+    });
+    canvas.setTopology(newTopo);
+
+    // After setTopology: debug overlay re-rendered with updated match data
+    // D→A is now matched, overlay still shows (it's active), content reflects new state
+    expect(canvas.debugMatchData[0].matchedRows.find(r => r.matchedEdge === "D--A")).toBeDefined();
+    expect(canvas.debugMatchData[0].unmatchedRows.find(r => r.srcValue === "D")).toBeUndefined();
+    // Overlay is still visible and shows updated content
+    expect(overlay.innerHTML).toContain("Matched:");
+  });
+
+  it("debug button and overlay absent when enableMatchDebugging is false", () => {
+    canvas.setOptions({ ...OPTIONS, enableMatchDebugging: false });
+    canvas.setEditMode("edge");
+    const btn = canvas.editingInterface.shadow.querySelector("#debug_color_match");
+    const overlay = canvas.editingInterface.shadow.querySelector("#debug_overlay");
+    expect(btn).toBeNull();
+    expect(overlay).toBeNull();
+  });
+
+  it("showDebugOverlay is a no-op when enableMatchDebugging is false", () => {
+    canvas.setOptions({ ...OPTIONS, enableMatchDebugging: false });
+    canvas.setEditMode("edge");
+    canvas.setTraffic(TRAFFIC_DATA);
+    const editingInterface = canvas.editingInterface;
+    editingInterface.showDebugOverlay({});
+    expect(editingInterface._debugActive).toBe(false);
+  });
+
+  it("debug button appears when enableMatchDebugging is true", () => {
+    canvas.setEditMode("edge");
+    const btn = canvas.editingInterface.shadow.querySelector("#debug_color_match");
+    expect(btn).not.toBeNull();
+  });
+});

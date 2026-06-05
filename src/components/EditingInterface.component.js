@@ -5,6 +5,7 @@ import { BindableHTMLElement } from './lib/rubbercement.js';
 import * as constants from '../constants.js';
 import { signals } from '../signals.js';
 import DOMPurify from './lib/purify.es.mjs';
+import './DebugColorMatchOverlay.component.js';
 
 const LAVENDER = "rgb(202, 149, 229)";
 
@@ -20,6 +21,9 @@ class EditingInterface extends BindableHTMLElement {
         this._selectedLayer = 0;
         this._spliceIndex = null;
         this._formTouched = false;
+        this._debugActive = false;
+        this._currentEditSelection = null; // tracks latest EDIT_SELECTION_SET value in-memory
+        this._currentNormalSelection = null; // tracks latest SELECTION_SET value in-memory
     }
 
     // connect component
@@ -29,7 +33,7 @@ class EditingInterface extends BindableHTMLElement {
 
     setMapCanvas(mapCanvas){
         this.mapCanvas = mapCanvas;
-        this.setEditMode(this.mapCanvas.lastValue(signals.private.EDIT));
+        this.setEditing(this.mapCanvas.lastValue(signals.EDITING_SET));
 
         this.setEditNodeData(this.mapCanvas.lastValue(signals.private.EDIT_NODE_DIALOG_VISIBLE));
         this.mapCanvas.listen(signals.private.EDIT_NODE_DIALOG_VISIBLE, (evtData)=>{
@@ -39,8 +43,37 @@ class EditingInterface extends BindableHTMLElement {
 
         this.setEditSelection(this.mapCanvas.lastValue(signals.private.EDIT_SELECTION_SET));
         this.mapCanvas.listen(signals.private.EDIT_SELECTION_SET, (evtData)=>{
+            this._currentEditSelection = evtData;
             this.setEditSelection(evtData);
             this.render();
+            // edit-mode selection always takes priority for the debug overlay
+            if (this._debugActive) this._updateDebugOverlay(evtData);
+        });
+
+        // Normal-mode selection: track in-memory and update debug if active
+        this.mapCanvas.listen(signals.SELECTION_SET, (evtData) => {
+            this._currentNormalSelection = evtData;
+            if (this._debugActive && !this._currentEditSelection) {
+                this._updateDebugOverlay(evtData);
+            }
+        });
+        this.mapCanvas.listen(signals.SELECTION_CLEARED, () => {
+            this._currentNormalSelection = null;
+            if (this._debugActive && !this._currentEditSelection) {
+                this._updateDebugOverlay(null);
+            }
+        });
+        this.mapCanvas.listen(signals.TRAFFIC_UPDATED, () => {
+            if (this._debugActive) {
+                const sel = this._currentEditSelection || this._currentNormalSelection;
+                this._updateDebugOverlay(sel);
+            }
+        });
+        this.mapCanvas.listen(signals.TOPOLOGY_UPDATED, () => {
+            if (this._debugActive) {
+                const sel = this._currentEditSelection || this._currentNormalSelection;
+                this._updateDebugOverlay(sel);
+            }
         });
 
         this.setEditing(this.mapCanvas.lastValue(signals.EDITING_SET));
@@ -48,6 +81,17 @@ class EditingInterface extends BindableHTMLElement {
             this.setEditing(newMode);
             this.render();
         });
+
+        // Reposition debug panel when the map pans or zooms
+        const attachMoveListener = () => {
+            this.mapCanvas.map?.leafletMap?.on('move', () => {
+                if (this._debugActive) {
+                    this.shadow?.querySelector("#debug_overlay")?.reposition();
+                }
+            });
+        };
+        this.mapCanvas.listen(signals.MAP_CREATED, attachMoveListener);
+        attachMoveListener(); // in case the map is already created
     }
 
     setEditMode(evtData){
@@ -317,6 +361,55 @@ class EditingInterface extends BindableHTMLElement {
         }, 100);
     }
 
+    showDebugOverlay(e){
+        if (!this.mapCanvas?.options?.enableMatchDebugging) return;
+        const overlay = this.shadow.querySelector("#debug_overlay");
+        if (!overlay) return;
+        if (this._debugActive) {
+            this._debugActive = false;
+            overlay.hide();
+        } else {
+            this._debugActive = true;
+            // Edit-mode selection takes priority over normal-mode selection
+            const sel = this._currentEditSelection || this._currentNormalSelection;
+            const ctx = sel ? this._normalizeSelection(sel) : null;
+            overlay.setContext(ctx, this.mapCanvas.debugMatchData);
+        }
+        // Update button state directly — avoid calling render() which recreates the overlay
+        const btn = this.shadow.querySelector("#debug_color_match");
+        if (btn) {
+            btn.classList.toggle("debug-active", this._debugActive);
+            btn.textContent = `Debug${this._debugActive ? " \u2713" : ""}`;
+        }
+    }
+
+    _normalizeSelection(evtData) {
+        if (!evtData) return null;
+        // EDIT_SELECTION_SET: { object, index, layer, type: "nodes"|"edges" }
+        // SELECTION_SET:      { selection, event, layer, type: "node"|"edge" }
+        const isEditMode = evtData.object !== undefined;
+        const d = isEditMode ? evtData.object : evtData.selection;
+        if (!d) return null;
+        const rawType = evtData.type || '';
+        const type = (rawType === 'nodes' || rawType === 'node') ? 'node' : 'edge';
+        return {
+            type,
+            name: d.name,
+            layer: evtData.layer ?? 0,
+            nodeA: d.nodeA || null,
+            nodeZ: d.nodeZ || null,
+            matchname: d._matchname || d.name,
+            event: isEditMode ? null : (evtData.event || null)
+        };
+    }
+
+    _updateDebugOverlay(evtData) {
+        const overlay = this.shadow.querySelector("#debug_overlay");
+        if (!overlay) return;
+        const ctx = evtData ? this._normalizeSelection(evtData) : null;
+        overlay.setContext(ctx, this.mapCanvas.debugMatchData);
+    }
+
     deleteSelection(e){
         e.stopPropagation(); // avoid bug in leaflet
         var topology = this.mapCanvas.topology;
@@ -378,7 +471,7 @@ class EditingInterface extends BindableHTMLElement {
             </div>`;
         }
         var optionsList = this.srcDstOptions.map((value, i) => {
-            return `<option key=${i} value=${value}>${value}</option>`
+            return `<option key=${i} value="${value}">${value}</option>`
         });
         return `<select id="${name}">${optionsList}</select>`;
     };
@@ -471,19 +564,31 @@ class EditingInterface extends BindableHTMLElement {
                     cursor: pointer;
                     width: max-content;
                 }
-                .button-overlay > .button.edit-mode-only {
-                    display: ${ editModeOnlyButtonDisplay }
+                /* Debug button – a slightly different accent to signal a diagnostic tool */
+                #debug_color_match {
+                  background-color: var(--debug-bg, #2c3e50);   /* dark‑blue fallback */
+                  color: var(--debug-fg, #ecf0f1);           /* light text */
+                  margin-left: 0.5rem;                       /* small gap from Edit Nodes button */
                 }
-                .tools-overlay > .button.edit-mode-only {
-                    display: ${ editModeOnlyToolsDisplay }
+
+                /* Hover / focus state – keep consistency with other edit‑mode buttons */
+                #debug_color_match:hover,
+                #debug_color_match:focus {
+                  background-color: var(--debug-bg-hover, #34495e);
+                  cursor: pointer;
                 }
+                /* Active (toggled-on) state */
+                #debug_color_match.debug-active {
+                  outline: 2px solid #4fc3f7;
+                  outline-offset: 1px;
+                }
+
                 .dialog {
                   position: absolute;
                   z-index: 10000;
                   width: 100%;
                   background: rgba(0,0,0,0.2);
                   height:100%;
-                  display: ${ this._dialog ? "block" : "none" }
                 }
 
                 .dialog .dialog-form {
@@ -493,14 +598,6 @@ class EditingInterface extends BindableHTMLElement {
                   max-width:560px;
                   box-shadow: 3px 3px 13px black;
                   display: none;
-                }
-
-                #add_edge_dialog { 
-                    display: ${ this._dialog == "edge" ? "block" : "none" }
-                }
-
-                #add_node_dialog { 
-                    display: ${ this._dialog == "node" ? "block" : "none" }
                 }
 
                 .dialog .dialog-form div {
@@ -588,9 +685,9 @@ class EditingInterface extends BindableHTMLElement {
                     text-align:right;
                 }
             </style>
-            <div id="dialog" class="dialog">
+            <div id="dialog" class="dialog" style="display: ${ this._dialog ? 'block' : 'none' }">
                 <!-- add node dialog -->
-                <div class="dialog-form tight-form-func" id="add_node_dialog" data-testid="${constants.testIds.map}">
+                <div class="dialog-form tight-form-func" id="add_node_dialog" style="display: ${ this._dialog == 'node' ? 'block' : 'none' }" data-testid="${constants.testIds.map}">
                   <form id='add_node_form'>
                     <table>
                       <tr>
@@ -666,7 +763,7 @@ class EditingInterface extends BindableHTMLElement {
                   </form>
                 </div>
                 <!-- add edge dialog -->
-                <div class='dialog-form tight-form-func' id="add_edge_dialog">
+                <div class='dialog-form tight-form-func' id="add_edge_dialog" style="display: ${ this._dialog == 'edge' ? 'block' : 'none' }">
                   <form>
                     <table>
                         <tr>
@@ -705,26 +802,44 @@ class EditingInterface extends BindableHTMLElement {
                 </div>
             </div>
             <div class="button-overlay">
-              <div role='button' aria-label='Edit Edges: ${ this._edgeEditMode ? "On" : "Off" }' class='button edit-mode-only tight-form-func' id='edge_edit_mode' data-testid='${constants.testIds.editEdgeToggleBtn}'>
-                Edit Edges: ${ this._edgeEditMode ? "On" : "Off" }
-              </div>
-              <div role='button' aria-label='Edit Nodes: ${ this._nodeEditMode ? "On" : "Off" }' class='button edit-mode-only tight-form-func' id='node_edit_mode' data-testid='${constants.testIds.editNodeToggleBtn}'>
-                Edit Nodes: ${ this._nodeEditMode ? "On" : "Off" }
-              </div>
+                <div role='button'
+                     aria-label='Edit Edges: ${ this._edgeEditMode ? "On" : "Off" }'
+                     class='button edit-mode-only tight-form-func'
+                     id='edge_edit_mode'
+                     style='display: ${ editModeOnlyButtonDisplay }'
+                     data-testid='${constants.testIds.editEdgeToggleBtn}'>
+                  Edit Edges: ${ this._edgeEditMode ? "On" : "Off" }
+                </div>
+                <div role='button'
+                     aria-label='Edit Nodes: ${ this._nodeEditMode ? "On" : "Off" }'
+                     class='button edit-mode-only tight-form-func'
+                     id='node_edit_mode'
+                     style='display: ${ editModeOnlyButtonDisplay }'
+                     data-testid='${constants.testIds.editNodeToggleBtn}'>
+                  Edit Nodes: ${ this._nodeEditMode ? "On" : "Off" }
+                </div>
+                ${ this.mapCanvas?.options?.enableMatchDebugging ? `<div role='button'
+                     aria-label='Open Debug Color‑Match overlay'
+                     class='button edit-mode-only tight-form-func${this._debugActive ? " debug-active" : ""}'
+                     id='debug_color_match'
+                     style='display: ${ editModeOnlyButtonDisplay }'
+                     data-testid='${constants.testIds.debugColorMatchBtn}'>
+                  Debug${this._debugActive ? " ✓" : ""}
+                </div>` : '' }
             </div>
             <div class="tools-overlay">
-              <div class='button edit-mode-only tight-form-func' id='add_node' data-testid='${constants.testIds.addNodeBtn}'>
+              <div class='button edit-mode-only tight-form-func' id='add_node' style='display: ${ editModeOnlyToolsDisplay }' data-testid='${constants.testIds.addNodeBtn}'>
                 +&nbsp;Node
               </div>
-              <div class='button edit-mode-only tight-form-func' id='add_edge' data-testid='${constants.testIds.addEdgeBtn}'>
+              <div class='button edit-mode-only tight-form-func' id='add_edge' style='display: ${ editModeOnlyToolsDisplay }' data-testid='${constants.testIds.addEdgeBtn}'>
                 +&nbsp;Edge
               </div>
-              <div class='button edit-mode-only tight-form-func' id='delete_selection' style='${ (this._selectedObject && this._selectedLayer !== null && this._selectedType) ? "display: block" : "display: none" }'>
+              <div class='button edit-mode-only tight-form-func' id='delete_selection' style='${ (this._editMode && this._selectedObject && this._selectedLayer !== null && this._selectedType) ? "display: block" : "display: none" }'>
                 Delete<br>
                 ${this._selectedObject && this._selectedObject.name}
               </div>
             </div>
-            `;
+            ${ this.mapCanvas?.options?.enableMatchDebugging ? '<debug-color-match-overlay id="debug_overlay"></debug-color-match-overlay>' : '' }`;
           if(this._formTouched){
               this.shadow.querySelector("#add_node_form").replaceWith(dirtyForm);
           }
@@ -747,6 +862,7 @@ class EditingInterface extends BindableHTMLElement {
             "#delete_selection@onclick": this.deleteSelection,
 
             "input.text-input@onkeyup": this.markFormTouched,
+            "#debug_color_match@onclick": this.showDebugOverlay,
           });
     }
 

@@ -108,6 +108,7 @@ export const OPTIONS = {
                     "showViewControls": true,
                     "enableScrolling": true,
                     "enableEditing": true,
+                    "enableMatchDebugging": true,
                     "enableNodeAnimation": true,
                     "enableEdgeAnimation": true,
                     "tileset":{

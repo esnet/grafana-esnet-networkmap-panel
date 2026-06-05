@@ -88,6 +88,7 @@ export class MapCanvas extends BindableHTMLElement {
       'thresholds',
       'enableScrolling',
       'enableEditing',
+      'enableMatchDebugging',
       'enableNodeAnimation',
       'enableEdgeAnimation',
       'enableCustomNodeTooltip',
@@ -230,6 +231,7 @@ export class MapCanvas extends BindableHTMLElement {
     // if we already have a topology set, we should re-render.
     let render = !!this._topology;
     this._topology = newValue;
+    this.matchTraffic();
     render && this.render();
     this.emit(signals.TOPOLOGY_UPDATED, newValue);
     return newValue;
@@ -411,6 +413,7 @@ export class MapCanvas extends BindableHTMLElement {
   }
 
   matchTraffic(){
+    this._debugMatchData = [];
     this._options?.layers?.forEach((layerOptions, layerIdx)=>{
       // get a reference to the topology for this layer
       let layerTopology = this._topology?.[layerIdx];
@@ -454,6 +457,24 @@ export class MapCanvas extends BindableHTMLElement {
         node.color = layerOptions.color;
         nodeHash[node.name] = nodeIdx
       });
+
+      // collect per-layer debug data for the traffic-match diagnostic overlay
+      let availableEndpointIds = new Set();
+      layerTopology?.edges?.forEach(e => Object.keys(e.meta?.endpoint_identifiers || {}).forEach(k => availableEndpointIds.add(k)));
+      let layerDebug = {
+        layerIdx,
+        endpointId: layerOptions.endpointId,
+        srcField: layerOptions.srcField,
+        dstField: layerOptions.dstField,
+        edgeHash: Object.assign({}, edgeHash),
+        availableEndpointIds: [...availableEndpointIds],
+        matchedRows: [],
+        unmatchedRows: [],
+        nodeContributions: {},
+        thresholds: this._options.thresholds || [],
+        nodeThresholds: layerOptions.nodeThresholds || null,
+      };
+
       this._traffic?.forEach((row)=>{
         // match for the case where we have A--Z in order
         let forwardEdgeSelector = `${row[layerOptions.srcField]}${EDGE_DELIMITER}${row[layerOptions.dstField]}`;
@@ -465,43 +486,105 @@ export class MapCanvas extends BindableHTMLElement {
         let targetEdge = layerTopology.edges[edgeHash[forwardEdgeSelector]];
         let values = { in: layerOptions.inboundValueField, out: layerOptions.outboundValueField };
         let edgeIsReversed = false;
+        let matchedBy = null;
+        if(targetEdge){ matchedBy = "forward"; }
         // set the traffic sample by reverse match if no match yet
         if(!targetEdge){
           targetEdge = layerTopology.edges[edgeHash[reverseEdgeSelector]];
           // be sure to reverse directionality of match
           values = { in: layerOptions.outboundValueField, out: layerOptions.inboundValueField };
           edgeIsReversed = true;
+          if(targetEdge){ matchedBy = "reverse"; }
         }
         // set the traffic sample by single-point match if no match yet. Use forward directionality
-        if(!targetEdge){ targetEdge = layerTopology.edges[edgeHash[singleIdSelector]] }
+        if(!targetEdge){
+          targetEdge = layerTopology.edges[edgeHash[singleIdSelector]];
+          if(targetEdge){ matchedBy = "singleId"; }
+        }
         // if there's no matching edge, we won't find one.
         // still, we must check for the case that we can match this datapoint to a node.
         if(!targetEdge && nodeHash.hasOwnProperty(singleIdSelector)){
           // in this case, create a dummy edge so we can still do node traffic accounting.
-          targetEdge = { nodeA: singleIdSelector }
+          targetEdge = { nodeA: singleIdSelector };
+          matchedBy = "singleIdNodeOnly";
         }
-        // if no match at all, don't mark up this edge with match data.
-        if(!targetEdge){ return }
+        // if no match at all, capture diagnostic info and skip this row
+        if(!targetEdge){
+          let srcValue = row[layerOptions.srcField];
+          let dstValue = row[layerOptions.dstField];
+          let nearMisses = [];
+          Object.keys(edgeHash).forEach((edgeKey)=>{
+            if(nearMisses.length >= 5) return;
+            let edge = layerTopology.edges[edgeHash[edgeKey]];
+            if(!edge) return;
+            let aEnd = edge.nodeA, zEnd = edge.nodeZ;
+            if(aEnd && srcValue == aEnd && zEnd && dstValue != zEnd){
+              nearMisses.push({ edgeKey, reason: `src '${srcValue}' matches A-end, but dst '${dstValue}' \u2260 Z-end '${zEnd}'` });
+            } else if(zEnd && srcValue == zEnd && aEnd && dstValue != aEnd){
+              nearMisses.push({ edgeKey, reason: `src '${srcValue}' matches Z-end, but dst '${dstValue}' \u2260 A-end '${aEnd}'` });
+            } else if(aEnd && dstValue == aEnd && zEnd && srcValue != zEnd){
+              nearMisses.push({ edgeKey, reason: `dst '${dstValue}' matches A-end, but src '${srcValue}' \u2260 Z-end '${zEnd}'` });
+            } else if(zEnd && dstValue == zEnd && aEnd && srcValue != aEnd){
+              nearMisses.push({ edgeKey, reason: `dst '${dstValue}' matches Z-end, but src '${srcValue}' \u2260 A-end '${aEnd}'` });
+            }
+            if(!nearMisses.find(nm => nm.edgeKey === edgeKey)){
+              if(forwardEdgeSelector.toLowerCase() === edgeKey.toLowerCase()){
+                nearMisses.push({ edgeKey, reason: `case-insensitive match: '${forwardEdgeSelector}' \u2248 '${edgeKey}'` });
+              } else if(reverseEdgeSelector.toLowerCase() === edgeKey.toLowerCase()){
+                nearMisses.push({ edgeKey, reason: `case-insensitive match (reversed): '${reverseEdgeSelector}' \u2248 '${edgeKey}'` });
+              }
+            }
+          });
+          layerDebug.unmatchedRows.push({
+            row,
+            srcValue,
+            dstValue,
+            selectors: { forward: forwardEdgeSelector, reverse: reverseEdgeSelector, singleId: singleIdSelector },
+            nearMisses
+          });
+          return;
+        }
         targetEdge.azValue = row[values.in];
         targetEdge.azDisplayValue = this._trafficFormat(row[values.in]);
         targetEdge.azColor = this._trafficColor(row[values.in], this._options.thresholds, layerOptions.color);
         targetEdge.zaValue = row[values.out];
         targetEdge.zaDisplayValue = this._trafficFormat(row[values.out]);
         targetEdge.zaColor = this._trafficColor(row[values.out], this._options.thresholds, layerOptions.color);
+        // record match in debug data
+        layerDebug.matchedRows.push({
+          row,
+          srcValue: row[layerOptions.srcField],
+          dstValue: row[layerOptions.dstField],
+          selectors: { forward: forwardEdgeSelector, reverse: reverseEdgeSelector, singleId: singleIdSelector },
+          matchedBy,
+          matchedEdge: targetEdge._matchname || targetEdge.nodeA,
+          reversed: edgeIsReversed,
+          azValue: row[values.in],
+          zaValue: row[values.out]
+        });
         // do the accounting for nodes
         if(targetEdge && targetEdge.nodeA && nodeHash.hasOwnProperty(targetEdge.nodeA)){
           // in value should be added to the A node's in and the Z node's out
           layerTopology.nodes[nodeHash[targetEdge.nodeA]]["inTraffic"] += row[values.in];
           // out value should be added to the A node's out and the Z node's in
           layerTopology.nodes[nodeHash[targetEdge.nodeA]]["outTraffic"] += row[values.out];
+          // record contribution for node debugging
+          layerDebug.nodeContributions[targetEdge.nodeA] = layerDebug.nodeContributions[targetEdge.nodeA] || { in: [], out: [] };
+          layerDebug.nodeContributions[targetEdge.nodeA].in.push({ edgeName: targetEdge._matchname, value: row[values.in] });
+          layerDebug.nodeContributions[targetEdge.nodeA].out.push({ edgeName: targetEdge._matchname, value: row[values.out] });
         }
         if(targetEdge && targetEdge.nodeZ && nodeHash.hasOwnProperty(targetEdge.nodeZ)){
           // in value should be added to the A node's in and the Z node's out
           layerTopology.nodes[nodeHash[targetEdge.nodeZ]]["outTraffic"] += row[values.in];
           // out value should be added to the A node's out and the Z node's in
           layerTopology.nodes[nodeHash[targetEdge.nodeZ]]["inTraffic"] += row[values.out];
+          // record contribution for node debugging (note: in/out are swapped for Z node)
+          layerDebug.nodeContributions[targetEdge.nodeZ] = layerDebug.nodeContributions[targetEdge.nodeZ] || { in: [], out: [] };
+          layerDebug.nodeContributions[targetEdge.nodeZ].in.push({ edgeName: targetEdge._matchname, value: row[values.out] });
+          layerDebug.nodeContributions[targetEdge.nodeZ].out.push({ edgeName: targetEdge._matchname, value: row[values.in] });
         }
       })
+      this._debugMatchData.push(layerDebug);
       // as a final step for nodes, convert the traffic sums to formatted labels
       // and color the node based on either nodeValueField (if configured) or max traffic (in vs out)
 
@@ -541,6 +624,10 @@ export class MapCanvas extends BindableHTMLElement {
       }
     })
 
+  }
+
+  get debugMatchData(){
+    return this._debugMatchData || [];
   }
 
   setTrafficFormat(fn){
@@ -1120,7 +1207,7 @@ export class MapCanvas extends BindableHTMLElement {
           #map-${this.instanceId} > .home-overlay > .button.selected-only {
               display: ${ selectedOnlyButtonDisplay }
           }
-          #map-${this.instanceId} td {
+          :where(#map-${this.instanceId} td) {
             padding-left: 0;
             padding-right: 0;
           }

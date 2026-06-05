@@ -34,7 +34,7 @@ const doSubscription = function(topic, callback, context, messageBus) {
         context = this;
     }
     if(!messageBus.topics[topic]){
-        messageBus.topics[topic] = {hash: {"callback": callback, "context":context }};
+        messageBus.topics[topic] = {[hash]: {"callback": callback, "context":context }};
     } else {
         messageBus.topics[topic][hash] = {"callback": callback, "context":context };
     }

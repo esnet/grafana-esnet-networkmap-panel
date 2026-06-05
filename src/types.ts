@@ -36,6 +36,7 @@ export interface MapOptions {
   showLegend: boolean;
   enableScrolling: boolean;
   enableEditing: boolean;
+  enableMatchDebugging: boolean;
   enableNodeAnimation: boolean;
   enableEdgeAnimation: boolean;
   editMode: boolean;

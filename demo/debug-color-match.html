@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Traffic Match Debugger — Demo</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; background: #f4f4f4; }
+    #header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #ddd; }
+    h1 { margin: 0 0 6px; }
+    p { margin: 0; color: #444; }
+    .canvas-section { margin: 20px 24px; }
+    .canvas-section h2 { margin: 0 0 6px; font-size: 1.1rem; color: #333; }
+    .canvas-section p.desc { margin: 0 0 8px; font-size: 0.88rem; color: #666; }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h1>Traffic Match Debugger</h1>
+    <p>
+      This demo exercises the context-sensitive debug overlay. Toggle <strong>Debug Color-Match</strong>
+      in the edit-mode toolbar, then click a node or edge to see context-specific match diagnostics.
+      The 4-node topology includes forward matches, reverse matches, a near-miss row (DENVER-&gt;CHI),
+      and a fully unmatched row (MIA-&gt;BOS).
+    </p>
+  </div>
+
+  <div class="canvas-section">
+    <h2>Canvas 1 — Sidebar mode</h2>
+    <p class="desc">
+      With <code>showSidebar: true</code>. The floating tooltip appears next to edge/node info
+      in the sidebar. Debug panel positions near the selected item.
+    </p>
+    <esnet-map-canvas id="canvas-sidebar" width="1200" height="600"></esnet-map-canvas>
+  </div>
+
+  <div class="canvas-section">
+    <h2>Canvas 2 — Floating tooltip mode (no sidebar)</h2>
+    <p class="desc">
+      With <code>showSidebar: false</code>. The existing tooltip floats near the cursor.
+      The debug panel anchors to the clicked element without overlapping the tooltip.
+    </p>
+    <esnet-map-canvas id="canvas-floating" width="1200" height="600"></esnet-map-canvas>
+  </div>
+
+  <script type="module">
+    import '../src/components/MapCanvas.component.js';
+
+    // ── Shared topology ────────────────────────────────────────────────────────
+    // 4 nodes: Chicago (CHI), New York (NYC), Dallas (DAL), Seattle (SEA)
+    // 3 edges with multi-key endpoint_identifiers so the overlay can show
+    // alternative endpointId options (names vs pops).
+    const topology = [{
+      nodes: [
+        { name: "CHI", coordinate: [41.88, -87.63], meta: {} },
+        { name: "NYC", coordinate: [40.71, -74.01], meta: {} },
+        { name: "DAL", coordinate: [32.78, -96.80], meta: {} },
+        { name: "SEA", coordinate: [47.61, -122.33], meta: {} },
+      ],
+      edges: [
+        {
+          name: "CHI--NYC",
+          coordinates: [[41.88, -87.63], [41.5, -80.0], [40.71, -74.01]],
+          meta: { endpoint_identifiers: { names: ["CHI", "NYC"], pops: ["ORD", "EWR"] } },
+        },
+        {
+          name: "NYC--DAL",
+          coordinates: [[40.71, -74.01], [36.0, -85.0], [32.78, -96.80]],
+          meta: { endpoint_identifiers: { names: ["NYC", "DAL"], pops: ["EWR", "DFW"] } },
+        },
+        {
+          name: "CHI--SEA",
+          coordinates: [[41.88, -87.63], [44.0, -110.0], [47.61, -122.33]],
+          meta: { endpoint_identifiers: { names: ["CHI", "SEA"], pops: ["ORD", "SEA"] } },
+        },
+      ]
+    }];
+
+    // ── Shared traffic data ────────────────────────────────────────────────────
+    // Row 1: forward match (src=CHI, dst=NYC  →  CHI--NYC)
+    // Row 2: reverse match (src=DAL, dst=NYC  →  NYC--DAL reversed)
+    // Row 3: forward match (src=CHI, dst=SEA  →  CHI--SEA)
+    // Row 4: near-miss — dst CHI matches A-end of CHI--NYC but "DENVER" ≠ any node
+    // Row 5: fully unmatched — neither "MIA" nor "BOS" exist in the topology
+    const traffic = [
+      { src: "CHI", dst: "NYC", in_bps: 1_000_000_000, out_bps:   500_000_000 },
+      { src: "DAL", dst: "NYC", in_bps:   800_000_000, out_bps:   200_000_000 },
+      { src: "CHI", dst: "SEA", in_bps:   300_000_000, out_bps:   150_000_000 },
+      { src: "DENVER", dst: "CHI", in_bps: 50_000_000, out_bps:   100_000_000 },
+      { src: "MIA",    dst: "BOS", in_bps: 10_000_000, out_bps:     5_000_000 },
+    ];
+
+    // ── Shared layer config ────────────────────────────────────────────────────
+    const layers = [
+      {
+        visible: true,
+        name: "Core Topology",
+        endpointId: "names",          // change to "pops" to see alternate matching
+        srcField: "src",
+        dstField: "dst",
+        inboundValueField: "in_bps",
+        outboundValueField: "out_bps",
+        color: "#00cc44",
+        nodeWidth: 6,
+        edgeWidth: 2,
+        pathOffset: 1.5,
+        legend: true,
+        nodeThresholds: [
+          { value: 0,           color: "#00cc44" },   // green   < 200 Mbps
+          { value: 200_000_000, color: "#0000CC" },   // blue    200 Mbps – 1 Gbps
+          { value: 1_000_000_000, color: "#CC0077" }, // purple  ≥ 1 Gbps
+        ],
+      },
+      { visible: false, name: "Layer 2", endpointId: "names" },
+      { visible: false, name: "Layer 3", endpointId: "names" },
+    ];
+
+    const sharedOpts = {
+      viewport: { zoom: 4, center: { lat: 40.0, lng: -96.0 } },
+      showViewControls: true,
+      enableScrolling: true,
+      enableEditing: true,
+      editMode: true,
+      enableMatchDebugging: true,
+      enableNodeAnimation: false,
+      enableEdgeAnimation: false,
+      tileset: { geographic: "esri.shaded", boundaries: null, labels: null },
+      layerLimit: 3,
+      topologySource: "json",
+      configurationUrl: "",
+      edgeWidth: 3,
+      nodeWidth: 5,
+      pathOffset: 3,
+      thresholds: [
+        { value: 0,           color: "#00cc44" },
+        { value: 100_000_000, color: "#ffcc00" },
+        { value: 500_000_000, color: "#ff4400" },
+      ],
+      layers,
+    };
+
+    // ── Canvas 1: with sidebar ─────────────────────────────────────────────────
+    const canvasSidebar = document.getElementById('canvas-sidebar');
+    canvasSidebar.setTopology(topology);
+    canvasSidebar.setOptions({ ...sharedOpts, showSidebar: true });
+    canvasSidebar.setTraffic(traffic);
+    canvasSidebar.setEditMode("edge");
+
+    // ── Canvas 2: floating tooltip (no sidebar) ────────────────────────────────
+    const canvasFloating = document.getElementById('canvas-floating');
+    canvasFloating.setTopology(topology);
+    canvasFloating.setOptions({ ...sharedOpts, showSidebar: false });
+    canvasFloating.setTraffic(traffic);
+    canvasFloating.setEditMode("edge");
+  </script>
+</body>
+</html>

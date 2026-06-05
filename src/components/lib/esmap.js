@@ -60,7 +60,7 @@ function pathCrawl(path, klass, color, edgeWidth){
     }
 }
 
-function sanitizeName(name){
+export function sanitizeName(name){
   const separator = "S_S_E_E_P_P_A_A_R_R_A_A_T_T_O_O_R_R"
   var sanitized = name.replaceAll("--", separator) // deal with the edge name separator first
   sanitized = sanitized.replaceAll(/[ \-\/\\]+/g, "-"); // replace series of spaces, hyphens, / and \ characters with -
@@ -677,7 +677,7 @@ function renderNodes(g, data, ref, layerId) {
     .attr('transform', "scale(1.0, 1.0)")
     .html(function(d){
       var circle = `<circle r='${ref.mapCanvas.options.layers[layerId]["nodeWidth"]}' />`
-      return d.meta.svg || circle;
+      return d.meta.svg ? renderTemplate(d.meta.svg, {...d, "self": d }) : circle;
     })
     .attr('text', function (d) {
       return d.name;

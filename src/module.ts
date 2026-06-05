@@ -582,6 +582,14 @@ const options = {
     category: "View Options",
     defaultValue: true,
   },
+  "enableMatchDebugging": {
+    editor: "boolean",
+    name: 'Enable Traffic Match Debugger',
+    description: 'Show the Debug button in edit mode. Allows inspecting how traffic rows match edges and nodes.',
+    category: "View Options",
+    defaultValue: false,
+    showIf: { "enableEditing": true },
+  },
 
   // -------------------- Tooltip Options --------------------
   "enableCustomNodeTooltip": {
