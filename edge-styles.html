@@ -127,12 +127,13 @@
 
         const VIEWPORT = {
             center: { lat: 47, lng: -100 },
-            zoom: 4
+            zoom: 4,
+            top: null, left: null, bottom: null, right: null,
         };
 
         function makeOptions(edgeStyle, extraLayer) {
             return {
-                initialViewStrategy: "viewport",
+                initialViewStrategy: "center",
                 viewport: VIEWPORT,
                 showSidebar: false,
                 showViewControls: false,

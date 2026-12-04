@@ -1403,6 +1403,22 @@ describe( "Class MapCanvas", () => {
         // we should find at no "true" results (all 'false')
         expect(results.indexOf(true)).toEqual(-1)
     })
+    it("should not throw when viewport strategy is 'viewport' but top/left/bottom/right are null", () => {
+        // Regression: setOptions with initialViewStrategy='viewport' and null bounds
+        // previously crashed with "Bounds are not valid." from Leaflet fitBounds.
+        var canvas = document.querySelector("esnet-map-canvas");
+        var newOptions = JSON.parse(JSON.stringify(canvas.options));
+        newOptions.initialViewStrategy = 'viewport';
+        newOptions.viewport = { center: { lat: 47, lng: -100 }, zoom: 4, top: null, left: null, bottom: null, right: null };
+        expect(() => canvas.setOptions(newOptions)).not.toThrow();
+    });
+    it("should not throw when viewport strategy is 'viewport' but viewport object is missing bounds entirely", () => {
+        var canvas = document.querySelector("esnet-map-canvas");
+        var newOptions = JSON.parse(JSON.stringify(canvas.options));
+        newOptions.initialViewStrategy = 'viewport';
+        newOptions.viewport = { center: { lat: 47, lng: -100 }, zoom: 4 };
+        expect(() => canvas.setOptions(newOptions)).not.toThrow();
+    });
     it("should snap edges when the node is moved using the edit form", (done) => {
       var canvas = document.querySelector("esnet-map-canvas");
 

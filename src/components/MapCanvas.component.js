@@ -969,14 +969,11 @@ export class MapCanvas extends BindableHTMLElement {
   recalculateMapZoom(){
     this.leafletMap && this.leafletMap.invalidateSize();
     if(this.leafletMap && !this.userChangedMapFrame && this._options.initialViewStrategy === 'viewport'){
-      var bounds = L.latLngBounds(L.latLng(
-        this._options.viewport.top,
-        this._options.viewport.left),
-      L.latLng(
-        this._options.viewport.bottom,
-        this._options.viewport.right)
-      )
-      this.leafletMap.fitBounds(bounds)
+      const vp = this._options.viewport;
+      if(vp && vp.top != null && vp.left != null && vp.bottom != null && vp.right != null){
+        var bounds = L.latLngBounds(L.latLng(vp.top, vp.left), L.latLng(vp.bottom, vp.right));
+        if(bounds.isValid()) this.leafletMap.fitBounds(bounds);
+      }
     }
     this.render();
     this.sideBar && this.sideBar.render();
@@ -1094,13 +1091,11 @@ export class MapCanvas extends BindableHTMLElement {
             maplayers.LABELS[this._options.tileset.labels].attributes).addTo(this.leafletMap);
         }
         if(!window[this.id + "mapPosition"] && this._options.initialViewStrategy === 'viewport'){
-          this.leafletMap.fitBounds(L.latLngBounds(L.latLng(
-            this._options.viewport.top,
-            this._options.viewport.left),
-          L.latLng(
-            this._options.viewport.bottom,
-            this._options.viewport.right)
-          ))
+          const vp = this._options.viewport;
+          if(vp && vp.top != null && vp.left != null && vp.bottom != null && vp.right != null){
+            const bounds = L.latLngBounds(L.latLng(vp.top, vp.left), L.latLng(vp.bottom, vp.right));
+            if(bounds.isValid()) this.leafletMap.fitBounds(bounds);
+          }
         }
         L.svg({ clickable: true }).addTo(this.leafletMap); // we have to make the svg layer clickable
     }
