@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Edge Rendering Styles Demo</title>
+    <script type="module">
+        import "./src/components/MapCanvas.component.js";
+    </script>
+    <style>
+        body { font-family: sans-serif; margin: 16px; background: #f5f5f5; }
+        h1 { font-size: 1.4em; margin-bottom: 8px; }
+        .controls { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+        .controls label { font-weight: 600; }
+        .controls select, .controls button { padding: 4px 10px; font-size: 14px; }
+        .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .map-card { background: white; border-radius: 8px; padding: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+        .map-card h2 { font-size: 1em; margin: 0 0 8px; }
+        .map-card p { font-size: 0.8em; color: #666; margin: 0 0 8px; }
+        esnet-map-canvas { display: block; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; margin-left: 8px; }
+        .badge.new { background: #0a7; color: white; }
+        .badge.default { background: #666; color: white; }
+        .per-edge-controls { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+        .per-edge-controls select { font-size: 12px; }
+    </style>
+</head>
+<body>
+    <h1>Edge Rendering Styles Demo</h1>
+    <div class="controls">
+        <label>Global traffic color:</label>
+        <input type="color" id="azColor" value="#e63946" title="AZ color">
+        <input type="color" id="zaColor" value="#2a9d8f" title="ZA color">
+        <label style="margin-left:12px">Edge width:</label>
+        <input type="range" id="edgeWidth" min="1" max="8" value="3" style="width:80px">
+        <span id="edgeWidthVal">3</span>px
+        <button onclick="applyTraffic()">Apply traffic colors</button>
+    </div>
+
+    <div class="maps">
+        <!-- Bidirectional (default) -->
+        <div class="map-card">
+            <h2>bidirectional <span class="badge default">default</span></h2>
+            <p>Two parallel offset paths — AZ and ZA — for the full length of the edge.</p>
+            <esnet-map-canvas id="canvas-bidi" height="300"></esnet-map-canvas>
+        </div>
+
+        <!-- Split -->
+        <div class="map-card">
+            <h2>split <span class="badge new">new</span></h2>
+            <p>Two half-paths meeting at the geometric midpoint. Each half uses its direction's color.</p>
+            <esnet-map-canvas id="canvas-split" height="300"></esnet-map-canvas>
+        </div>
+
+        <!-- Unidirectional -->
+        <div class="map-card">
+            <h2>unidirectional <span class="badge new">new</span></h2>
+            <p>Single center path, no lateral offset. Uses AZ color only.</p>
+            <esnet-map-canvas id="canvas-uni" height="300"></esnet-map-canvas>
+        </div>
+
+        <!-- None -->
+        <div class="map-card">
+            <h2>none <span class="badge new">new</span></h2>
+            <p>Paths hidden. Useful for connection diagrams where links are implied by badges.</p>
+            <esnet-map-canvas id="canvas-none" height="300"></esnet-map-canvas>
+        </div>
+    </div>
+
+    <div class="map-card" style="margin-top:16px">
+        <h2>Per-edge override demo <span class="badge new">new</span></h2>
+        <p>Layer style is <strong>bidirectional</strong>. Individual edges override via <code>edge.meta.edgeStyle</code>.</p>
+        <div class="per-edge-controls">
+            <label>A--B: <select id="edge-ab" onchange="applyPerEdge()">
+                <option value="">inherit (bidirectional)</option>
+                <option value="split">split</option>
+                <option value="unidirectional">unidirectional</option>
+                <option value="none">none</option>
+            </select></label>
+            <label>B--C: <select id="edge-bc" onchange="applyPerEdge()">
+                <option value="">inherit (bidirectional)</option>
+                <option value="split">split</option>
+                <option value="unidirectional">unidirectional</option>
+                <option value="none">none</option>
+            </select></label>
+            <label>A--C: <select id="edge-ac" onchange="applyPerEdge()">
+                <option value="">inherit (bidirectional)</option>
+                <option value="split">split</option>
+                <option value="unidirectional">unidirectional</option>
+                <option value="none">none</option>
+            </select></label>
+        </div>
+        <esnet-map-canvas id="canvas-peredge" height="300"></esnet-map-canvas>
+    </div>
+
+    <script type="module">
+        const TOPOLOGY_BASE = [
+            {
+                name: "Demo Layer",
+                layer: "demo",
+                pathLayout: { type: "curveCardinal", tension: 0.6 },
+                edges: [
+                    {
+                        name: "A--B",
+                        meta: { endpoint_identifiers: { names: ["A","B"] } },
+                        coordinates: [[49, -106], [45, -102], [44, -96]],
+                        children: [],
+                    },
+                    {
+                        name: "B--C",
+                        meta: { endpoint_identifiers: { names: ["B","C"] } },
+                        coordinates: [[44, -96], [48, -94], [52, -94]],
+                        children: [],
+                    },
+                    {
+                        name: "A--C",
+                        meta: { endpoint_identifiers: { names: ["A","C"] } },
+                        coordinates: [[49, -106], [52, -101], [52, -94]],
+                        children: [],
+                    },
+                ],
+                nodes: [
+                    { name: "A", meta: {}, coordinate: [49, -106] },
+                    { name: "B", meta: {}, coordinate: [44, -96] },
+                    { name: "C", meta: {}, coordinate: [52, -94] },
+                ]
+            }
+        ];
+
+        const VIEWPORT = {
+            center: { lat: 47, lng: -100 },
+            zoom: 4
+        };
+
+        function makeOptions(edgeStyle, extraLayer) {
+            return {
+                initialViewStrategy: "viewport",
+                viewport: VIEWPORT,
+                showSidebar: false,
+                showViewControls: false,
+                enableScrolling: true,
+                enableEditing: false,
+                background: "#e8ecf0",
+                tileset: { geographic: "esri.shaded", boundaries: null, labels: null },
+                topologySource: "json",
+                layers: [{
+                    visible: true,
+                    color: "#888",
+                    endpointId: "names",
+                    nodeWidth: 5,
+                    edgeWidth: 3,
+                    pathOffset: 2,
+                    name: "Demo",
+                    edgeStyle: edgeStyle,
+                    ...extraLayer,
+                }]
+            };
+        }
+
+        const canvases = {
+            bidi:    document.getElementById("canvas-bidi"),
+            split:   document.getElementById("canvas-split"),
+            uni:     document.getElementById("canvas-uni"),
+            none:    document.getElementById("canvas-none"),
+            peredge: document.getElementById("canvas-peredge"),
+        };
+
+        // Initialize all canvases
+        Object.values(canvases).forEach(c => c.setTopology(JSON.parse(JSON.stringify(TOPOLOGY_BASE))));
+        canvases.bidi.setOptions(makeOptions("bidirectional"));
+        canvases.split.setOptions(makeOptions("split"));
+        canvases.uni.setOptions(makeOptions("unidirectional"));
+        canvases.none.setOptions(makeOptions("none"));
+        canvases.peredge.setOptions(makeOptions("bidirectional"));
+
+        // Traffic color application
+        window.applyTraffic = function() {
+            const az = document.getElementById("azColor").value;
+            const za = document.getElementById("zaColor").value;
+            const w = parseInt(document.getElementById("edgeWidth").value);
+
+            const topo = JSON.parse(JSON.stringify(TOPOLOGY_BASE));
+            topo[0].edges.forEach(e => {
+                e.azColor = az;
+                e.zaColor = za;
+            });
+
+            const opts = {
+                bidirectional: makeOptions("bidirectional", { edgeWidth: w }),
+                split:         makeOptions("split",         { edgeWidth: w }),
+                unidirectional:makeOptions("unidirectional",{ edgeWidth: w }),
+                none:          makeOptions("none",          { edgeWidth: w }),
+            };
+
+            canvases.bidi.setTopology(JSON.parse(JSON.stringify(topo)));
+            canvases.bidi.setOptions(opts.bidirectional);
+            canvases.split.setTopology(JSON.parse(JSON.stringify(topo)));
+            canvases.split.setOptions(opts.split);
+            canvases.uni.setTopology(JSON.parse(JSON.stringify(topo)));
+            canvases.uni.setOptions(opts.unidirectional);
+            canvases.none.setTopology(JSON.parse(JSON.stringify(topo)));
+            canvases.none.setOptions(opts.none);
+        };
+
+        // Per-edge override
+        window.applyPerEdge = function() {
+            const edgeStyles = {
+                "A--B": document.getElementById("edge-ab").value,
+                "B--C": document.getElementById("edge-bc").value,
+                "A--C": document.getElementById("edge-ac").value,
+            };
+            const az = document.getElementById("azColor").value;
+            const za = document.getElementById("zaColor").value;
+
+            const topo = JSON.parse(JSON.stringify(TOPOLOGY_BASE));
+            topo[0].edges.forEach(e => {
+                e.azColor = az;
+                e.zaColor = za;
+                if (edgeStyles[e.name]) {
+                    e.meta.edgeStyle = edgeStyles[e.name];
+                } else {
+                    delete e.meta.edgeStyle;
+                }
+            });
+            canvases.peredge.setTopology(topo);
+            canvases.peredge.setOptions(makeOptions("bidirectional"));
+        };
+
+        // Edge width slider
+        document.getElementById("edgeWidth").addEventListener("input", e => {
+            document.getElementById("edgeWidthVal").textContent = e.target.value;
+        });
+    </script>
+</body>
+</html>
