@@ -56,21 +56,39 @@ export const types = {
 
 const TEMPLATE_REGEX = /\${[^{}]+}/g;
 
-// copied from Matt Browne's answer https://stackoverflow.com/questions/29182244/convert-a-string-to-a-template-string
-// functions renamed slightly for readability
-
-//get the specified property or nested property of an object
+//get the specified property or nested property of an object (simple path lookup)
 function resolveObjPath(path, obj, fallback = '') {
-    let output = path.split('.').reduce((res, key) => res[key] || fallback, obj);
-    if(typeof(output) !== "string"){
-        output = JSON.stringify(output);
+    let output = path.split('.').reduce((res, key) => (res != null ? res[key] : undefined), obj);
+    if (output === undefined || output === null) return fallback;
+    if (typeof output !== "string") output = JSON.stringify(output);
+    return output;
+}
+
+// Evaluate a template expression as a JS expression with the variables in scope.
+// Falls back to simple property-path lookup if evaluation fails.
+// Supports: ${azValue > 100 ? 'high' : 'low'}, ${azValue * 100}, ${name.toUpperCase()}, ${meta.bandwidth}
+function evalExpr(expr, variables, fallback = '') {
+    // Fast path: simple property lookup (no operators, spaces, or parens)
+    if (/^[\w.]+$/.test(expr)) {
+        return resolveObjPath(expr, variables, fallback);
     }
-    return output
+    try {
+        // Build a function that has all variable keys in scope
+        const keys = Object.keys(variables);
+        const vals = keys.map(k => variables[k]);
+        // eslint-disable-next-line no-new-func
+        const result = new Function(...keys, `return (${expr});`)(...vals);
+        if (result === undefined || result === null) return fallback;
+        return typeof result === 'string' ? result : JSON.stringify(result);
+    } catch (_) {
+        // Fall back to simple path lookup for safety
+        return resolveObjPath(expr, variables, fallback);
+    }
 }
 
 export function render(template, variables, fallback) {
     return template.replace(TEMPLATE_REGEX, (match) => {
-        const path = match.slice(2, -1).trim();
-        return resolveObjPath(path, variables, fallback);
+        const expr = match.slice(2, -1).trim();
+        return evalExpr(expr, variables, fallback);
     });
 }

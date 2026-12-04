@@ -15,6 +15,7 @@ module.exports = function( config ) {
             { pattern: "test/module.spec.js", type: "module" },
             { pattern: "test/esmap.spec.js", type: "module" },
             { pattern: "test/pubsub.spec.js", type: "module" },
+            { pattern: "test/rubbercement.spec.js", type: "module" },
             // helper files in tests
             { pattern: "test/utils.js", type: "module"},
             { pattern: "test/constants.js", type: "module"},
