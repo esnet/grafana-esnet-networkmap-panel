@@ -1160,9 +1160,11 @@ export class EsMap {
         }
         document.body.removeChild(tempSvg);
 
+        // No lateral offset for split — both halves share the centerline so they
+        // meet exactly at the midpoint. Color is the differentiator, not position.
         const linearLine = d3.line();
-        d.azPath = linearLine(offsetPoints(azRaw, layerOptions.pathOffset));
-        d.zaPath = linearLine(offsetPoints(zaRaw, layerOptions.pathOffset));
+        d.azPath = linearLine(azRaw);
+        d.zaPath = linearLine(zaRaw);
       } else if (edgeStyle === 'unidirectional') {
         // Single center path, no offset, AZ only
         d.azPath = ref.curves[layerId](d.points);
