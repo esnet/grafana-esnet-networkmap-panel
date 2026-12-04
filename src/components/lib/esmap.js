@@ -1138,7 +1138,10 @@ export class EsMap {
       const edgeStyle = d.meta?.edgeStyle || layerOptions.edgeStyle || 'bidirectional';
 
       if (edgeStyle === 'split') {
-        // Compute the full center path to find the geometric midpoint
+        // Sample 4 evenly-spaced points along each half of the full rendered path,
+        // then draw linear segments between them. This avoids curl artifacts from
+        // the curve algorithm's endpoint tangent extrapolation while keeping the
+        // DOM node count low.
         const fullCenterPath = ref.curves[layerId](d.points);
         const tempSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         const tempPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -1146,16 +1149,20 @@ export class EsMap {
         tempSvg.appendChild(tempPath);
         document.body.appendChild(tempSvg);
         const totalLen = tempPath.getTotalLength();
-        const mid = tempPath.getPointAtLength(totalLen / 2);
+        const SAMPLES = 4;
+        const azRaw = [], zaRaw = [];
+        for (let i = 0; i <= SAMPLES; i++) {
+          const f = i / SAMPLES;
+          const pAZ = tempPath.getPointAtLength(f * totalLen / 2);
+          azRaw.push([pAZ.x, pAZ.y]);
+          const pZA = tempPath.getPointAtLength(totalLen - f * totalLen / 2);
+          zaRaw.push([pZA.x, pZA.y]);
+        }
         document.body.removeChild(tempSvg);
 
-        // Convert midpoint from pixel back to coordinate space (it's already in pixel space)
-        const midPx = [mid.x, mid.y];
-        const firstPoints = [...d.points.slice(0, -1), midPx];
-        const lastPointsRev = [...d.points.slice().reverse().slice(0, -1), midPx];
-
-        d.azPath = ref.curves[layerId](offsetPoints(firstPoints, layerOptions.pathOffset));
-        d.zaPath = ref.curves[layerId](offsetPoints(lastPointsRev, layerOptions.pathOffset));
+        const linearLine = d3.line();
+        d.azPath = linearLine(offsetPoints(azRaw, layerOptions.pathOffset));
+        d.zaPath = linearLine(offsetPoints(zaRaw, layerOptions.pathOffset));
       } else if (edgeStyle === 'unidirectional') {
         // Single center path, no offset, AZ only
         d.azPath = ref.curves[layerId](d.points);
