@@ -16,8 +16,8 @@ const CSS = `
     .demo-nav a { color: rgba(255,255,255,0.8); text-decoration: none; padding: 4px 10px; border-radius: 4px; font-size: 13px; }
     .demo-nav a:hover { background: rgba(255,255,255,0.15); color: white; }
     .demo-nav a.active { background: rgba(255,255,255,0.25); color: white; }
-    a.demo-btn { display: inline-block; padding: 4px 10px; background: rgba(255,255,255,0.15); color: white; border-radius: 4px; text-decoration: none; font-size: 13px; border: 1px solid rgba(255,255,255,0.3); }
-    a.demo-btn:hover { background: rgba(255,255,255,0.25); }
+    a.demo-btn { display: inline-block; padding: 4px 10px; background: #155966; color: white; border-radius: 4px; text-decoration: none; font-size: 13px; border: 1px solid #0a4854; }
+    a.demo-btn:hover { background: #0a4854; color: white; }
     .demo-body { padding: 16px; }
 `;
 
