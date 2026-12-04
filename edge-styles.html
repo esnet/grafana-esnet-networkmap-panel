@@ -174,11 +174,6 @@
         canvases.none.setOptions(makeOptions("none"));
         canvases.peredge.setOptions(makeOptions("bidirectional"));
 
-        // Apply traffic colors immediately on load and on any color change
-        applyTraffic();
-        document.getElementById("azColor").addEventListener("input", applyTraffic);
-        document.getElementById("zaColor").addEventListener("input", applyTraffic);
-
         // Traffic color application
         window.applyTraffic = function() {
             const az = document.getElementById("azColor").value;
@@ -244,6 +239,11 @@
             });
             canvases.peredge.setOptions(makeOptions("bidirectional", { edgeWidth: w }));
         });
+
+        // Apply traffic colors on load and on color change
+        applyTraffic();
+        document.getElementById("azColor").addEventListener("input", applyTraffic);
+        document.getElementById("zaColor").addEventListener("input", applyTraffic);
 
         // Show correct edit link based on current URL
         if (new URLSearchParams(location.search).has("editPanel")) {
