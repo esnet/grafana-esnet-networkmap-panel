@@ -1,16 +1,15 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Edge Rendering Styles Demo</title>
+    <title>Edge Styles Demo — esnet-networkmap-panel</title>
+    <script type="module" src="./demo-common.js"></script>
     <script type="module">
         import "./src/components/MapCanvas.component.js";
     </script>
     <style>
-        body { font-family: sans-serif; margin: 16px; background: #f5f5f5; }
-        h1 { font-size: 1.4em; margin-bottom: 8px; }
         .controls { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
         .controls label { font-weight: 600; }
-        .controls select, .controls button { padding: 4px 10px; font-size: 14px; }
+        .controls select, .controls button, .controls a { padding: 4px 10px; font-size: 14px; }
         .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
         .map-card { background: white; border-radius: 8px; padding: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
         .map-card h2 { font-size: 1em; margin: 0 0 8px; }
@@ -32,7 +31,6 @@
         <label style="margin-left:12px">Edge width:</label>
         <input type="range" id="edgeWidth" min="1" max="8" value="3" style="width:80px">
         <span id="edgeWidthVal">3</span>px
-        <button onclick="applyTraffic()">Apply traffic colors</button>
         <a href="?editPanel=true" id="editLink">Enable Edit Mode</a>
         <a href="?" id="noEditLink" style="display:none">Disable Edit Mode</a>
     </div>
@@ -176,6 +174,11 @@
         canvases.none.setOptions(makeOptions("none"));
         canvases.peredge.setOptions(makeOptions("bidirectional"));
 
+        // Apply traffic colors immediately on load and on any color change
+        applyTraffic();
+        document.getElementById("azColor").addEventListener("input", applyTraffic);
+        document.getElementById("zaColor").addEventListener("input", applyTraffic);
+
         // Traffic color application
         window.applyTraffic = function() {
             const az = document.getElementById("azColor").value;
@@ -229,9 +232,17 @@
             canvases.peredge.setOptions(makeOptions("bidirectional"));
         };
 
-        // Edge width slider
+        // Edge width slider — live update
         document.getElementById("edgeWidth").addEventListener("input", e => {
             document.getElementById("edgeWidthVal").textContent = e.target.value;
+            const w = parseInt(e.target.value);
+            const az = document.getElementById("azColor").value;
+            const za = document.getElementById("zaColor").value;
+            const styles = ["bidirectional", "split", "unidirectional", "none"];
+            [canvases.bidi, canvases.split, canvases.uni, canvases.none].forEach((c, i) => {
+                c.setOptions(makeOptions(styles[i], { edgeWidth: w }));
+            });
+            canvases.peredge.setOptions(makeOptions("bidirectional", { edgeWidth: w }));
         });
 
         // Show correct edit link based on current URL
