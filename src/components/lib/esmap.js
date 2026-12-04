@@ -1149,7 +1149,7 @@ export class EsMap {
         tempSvg.appendChild(tempPath);
         document.body.appendChild(tempSvg);
         const totalLen = tempPath.getTotalLength();
-        const SAMPLES = 8;  // 9 points per half — smooth at map scale, no curve-algorithm artifacts
+        const SAMPLES = 15;  // 16 points per half — smooth at map scale including eccentric paths
         const azRaw = [], zaRaw = [];
         for (let i = 0; i <= SAMPLES; i++) {
           const f = i / SAMPLES;
