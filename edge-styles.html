@@ -9,7 +9,8 @@
     <style>
         .controls { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
         .controls label { font-weight: 600; }
-        .controls select, .controls button, .controls a { padding: 4px 10px; font-size: 14px; }
+        .controls select, .controls button { padding: 4px 10px; font-size: 14px; }
+        .controls a.demo-btn { background: #155966; border-color: #155966; font-size: 13px; }
         .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
         .map-card { background: white; border-radius: 8px; padding: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
         .map-card h2 { font-size: 1em; margin: 0 0 8px; }
@@ -31,8 +32,8 @@
         <label style="margin-left:12px">Edge width:</label>
         <input type="range" id="edgeWidth" min="1" max="8" value="3" style="width:80px">
         <span id="edgeWidthVal">3</span>px
-        <a href="?editPanel=true" id="editLink">Enable Edit Mode</a>
-        <a href="?" id="noEditLink" style="display:none">Disable Edit Mode</a>
+        <a class="demo-btn" href="?editPanel=true" id="editLink">Enable Edit Mode</a>
+        <a class="demo-btn" href="?" id="noEditLink" style="display:none">Disable Edit Mode</a>
     </div>
 
     <div class="maps">
