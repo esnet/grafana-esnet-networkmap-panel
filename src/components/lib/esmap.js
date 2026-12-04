@@ -130,10 +130,12 @@ function renderEdges(g, data, ref, layerId) {
     .append('path')
     .merge(azLines)
     .attr('d', function (d) {
-      if(d.azPath.indexOf("NaN") > -1){
-        return null
-      }
+      if(!d.azPath) return null;
+      if(d.azPath.indexOf("NaN") > -1) return null;
       return d.azPath;
+    })
+    .attr('display', function (d) {
+      return d.azPath ? null : 'none';
     })
     .attr('stroke', function (d) {
       return d.azColor ? d.azColor : defaultEdgeColor;
@@ -175,17 +177,16 @@ function renderEdges(g, data, ref, layerId) {
     .append('path')
     .merge(zaLines)
     .attr('d', function (d) {
-      if(d.zaPath.indexOf("NaN") > -1){
-        return null
-      }
+      if(!d.zaPath) return null;
+      if(d.zaPath.indexOf("NaN") > -1) return null;
       return d.zaPath;
+    })
+    .attr('display', function (d) {
+      return d.zaPath ? null : 'none';
     })
     .attr('stroke', function (d) {
       return d.zaColor ? d.zaColor : defaultEdgeColor;
     })
-    /*.attr('marker-mid', function (d, i) {
-      return 'url(#arrow)';
-    })*/
     .attr('stroke-width', edgeWidth)
     .attr('class', function (d) {
       var name = sanitizeName(d.name);
@@ -1133,11 +1134,43 @@ export class EsMap {
       //--- setup the controlPoint path
       d.controlPointPath = d3.line()(d.points);
 
-      //--- setup the azPath
-      d.azPath = ref.curves[layerId](offsetPoints(d.points, ref.mapCanvas.options.layers[layerId].pathOffset));
+      const layerOptions = ref.mapCanvas.options.layers[layerId];
+      const edgeStyle = d.meta?.edgeStyle || layerOptions.edgeStyle || 'bidirectional';
 
-      //--- setup the zaPath
-      d.zaPath = ref.curves[layerId](offsetPoints(d.points.reverse(), ref.mapCanvas.options.layers[layerId].pathOffset));
+      if (edgeStyle === 'split') {
+        // Compute the full center path to find the geometric midpoint
+        const fullCenterPath = ref.curves[layerId](d.points);
+        const tempSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        const tempPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        tempPath.setAttribute('d', fullCenterPath);
+        tempSvg.appendChild(tempPath);
+        document.body.appendChild(tempSvg);
+        const totalLen = tempPath.getTotalLength();
+        const mid = tempPath.getPointAtLength(totalLen / 2);
+        document.body.removeChild(tempSvg);
+
+        // Convert midpoint from pixel back to coordinate space (it's already in pixel space)
+        const midPx = [mid.x, mid.y];
+        const firstPoints = [...d.points.slice(0, -1), midPx];
+        const lastPointsRev = [...d.points.slice().reverse().slice(0, -1), midPx];
+
+        d.azPath = ref.curves[layerId](offsetPoints(firstPoints, layerOptions.pathOffset));
+        d.zaPath = ref.curves[layerId](offsetPoints(lastPointsRev, layerOptions.pathOffset));
+      } else if (edgeStyle === 'unidirectional') {
+        // Single center path, no offset, AZ only
+        d.azPath = ref.curves[layerId](d.points);
+        d.zaPath = null;
+      } else if (edgeStyle === 'none') {
+        // No paths rendered — badges only
+        d.azPath = null;
+        d.zaPath = null;
+      } else {
+        // Default: bidirectional
+        //--- setup the azPath
+        d.azPath = ref.curves[layerId](offsetPoints(d.points, layerOptions.pathOffset));
+        //--- setup the zaPath
+        d.zaPath = ref.curves[layerId](offsetPoints(d.points.reverse(), layerOptions.pathOffset));
+      }
     });
 
     //---swap out edge list with the filtered list
