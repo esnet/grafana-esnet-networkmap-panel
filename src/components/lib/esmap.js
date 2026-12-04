@@ -1149,7 +1149,7 @@ export class EsMap {
         tempSvg.appendChild(tempPath);
         document.body.appendChild(tempSvg);
         const totalLen = tempPath.getTotalLength();
-        const SAMPLES = 4;
+        const SAMPLES = 2;  // 3 points per half: start, quarter, midpoint
         const azRaw = [], zaRaw = [];
         for (let i = 0; i <= SAMPLES; i++) {
           const f = i / SAMPLES;
@@ -1162,9 +1162,11 @@ export class EsMap {
 
         // No lateral offset for split — both halves share the centerline so they
         // meet exactly at the midpoint. Color is the differentiator, not position.
-        const linearLine = d3.line();
-        d.azPath = linearLine(azRaw);
-        d.zaPath = linearLine(zaRaw);
+        // Use the same curve generator (not linear) with 3 sampled points per half
+        // so the cardinal/natural spline produces actual curvature rather than
+        // straight-line segments.
+        d.azPath = ref.curves[layerId](azRaw);
+        d.zaPath = ref.curves[layerId](zaRaw);
       } else if (edgeStyle === 'unidirectional') {
         // Single center path, no offset, AZ only
         d.azPath = ref.curves[layerId](d.points);
