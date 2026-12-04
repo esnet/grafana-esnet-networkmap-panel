@@ -33,7 +33,8 @@
         <input type="range" id="edgeWidth" min="1" max="8" value="3" style="width:80px">
         <span id="edgeWidthVal">3</span>px
         <button onclick="applyTraffic()">Apply traffic colors</button>
-        <button onclick="toggleEditMode()" id="editBtn">Enable Edit Mode</button>
+        <a href="?editPanel=true" id="editLink">Enable Edit Mode</a>
+        <a href="?" id="noEditLink" style="display:none">Disable Edit Mode</a>
     </div>
 
     <div class="maps">
@@ -231,14 +232,11 @@
             document.getElementById("edgeWidthVal").textContent = e.target.value;
         });
 
-        // Edit mode toggle
-        let editMode = false;
-        window.toggleEditMode = function() {
-            editMode = !editMode;
-            const mode = editMode ? "edge" : false;
-            Object.values(canvases).forEach(c => c.setEditMode(mode));
-            document.getElementById("editBtn").textContent = editMode ? "Disable Edit Mode" : "Enable Edit Mode";
-        };
+        // Show correct edit link based on current URL
+        if (new URLSearchParams(location.search).has("editPanel")) {
+            document.getElementById("editLink").style.display = "none";
+            document.getElementById("noEditLink").style.display = "";
+        }
     </script>
 </body>
 </html>
