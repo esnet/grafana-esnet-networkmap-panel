@@ -269,6 +269,71 @@ function renderEdges(g, data, ref, layerId) {
   selectEdge(true)(selection);
 }
 
+// ---- Context Menu ----
+
+function removeContextMenu(container) {
+  // Scope removal to this specific map container so multi-map setups
+  // don't remove each other's menus.
+  container.querySelectorAll('.tn-context-menu').forEach(el => el.remove());
+}
+
+function showContextMenu(event, items, ref) {
+  event.preventDefault();
+  event.stopPropagation();
+  // Use the map container div (#map-instanceId) as the anchor — it has
+  // position:relative via the generated CSS, ensuring correct coordinate math
+  // and scoping each menu to its own map instance.
+  const mapId = 'map-' + ref.mapCanvas.instanceId;
+  const container = ref.mapCanvas.shadow.querySelector(`#${mapId}`);
+  if (!container) return;
+  removeContextMenu(container);
+
+  const menu = document.createElement('div');
+  menu.className = 'tn-context-menu';
+  Object.assign(menu.style, {
+    position: 'absolute',
+    zIndex: 10000,
+    background: 'white',
+    border: '1px solid #ccc',
+    borderRadius: '4px',
+    boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+    padding: '4px 0',
+    minWidth: '140px',
+    fontFamily: 'sans-serif',
+    fontSize: '13px',
+  });
+
+  // Position relative to the map container
+  const rect = container.getBoundingClientRect();
+  menu.style.left = (event.clientX - rect.left) + 'px';
+  menu.style.top  = (event.clientY - rect.top)  + 'px';
+
+  items.forEach(({ label, action, destructive }) => {
+    const item = document.createElement('div');
+    item.textContent = label;
+    Object.assign(item.style, {
+      padding: '6px 14px',
+      cursor: 'pointer',
+      color: destructive ? '#c0392b' : '#222',
+    });
+    item.addEventListener('mouseenter', () => { item.style.background = '#f0f0f0'; });
+    item.addEventListener('mouseleave', () => { item.style.background = ''; });
+    item.addEventListener('mousedown', (e) => {
+      e.stopPropagation();
+      removeContextMenu(container);
+      action();
+    });
+    menu.appendChild(item);
+  });
+
+  container.appendChild(menu);
+  // Dismiss on next click anywhere outside the menu
+  const dismiss = (e) => {
+    if (!menu.contains(e.target)) removeContextMenu(container);
+  };
+  setTimeout(() => document.addEventListener('mousedown', dismiss, { once: true }), 0);
+}
+
 function renderEdgeBadges(g, data, ref, layerId) {
   const layerOptions = ref.mapCanvas.options.layers[layerId];
   const showBadges = data.edges.length > 0 &&
@@ -621,6 +686,20 @@ function renderNodeControl(g, data, ref, layerId){
         "type": "nodes"
       });
     })
+    .on('contextmenu', function(event, nodeData) {
+      const idx = Number(this.getAttribute('data-index'));
+      showContextMenu(event, [
+        { label: 'Edit Node', action: () => {
+            ref.mapCanvas.emit(signals.private.EDIT_NODE_DIALOG_VISIBLE,
+              { object: nodeData, index: idx, layer: layerId, type: 'nodes' });
+        }},
+        { label: 'Delete Node', destructive: true, action: () => {
+            ref.mapCanvas.emit(signals.private.EDIT_SELECTION_SET,
+              { object: nodeData, index: idx, layer: layerId, type: 'nodes' });
+            ref.mapCanvas.editingInterface?.deleteSelection({ stopPropagation: () => {} });
+        }},
+      ], ref);
+    })
     .call(d3.drag().on('drag', dragged).on('end', endDrag));
 
   setNodeEditSelection(ref.mapCanvas.lastValue(signals.private.EDIT_SELECTION_SET))
@@ -673,6 +752,21 @@ function renderEdgeControl(g, data, ref, layerId) {
     })
     .on('mouseout', function () {
       ref.mapCanvas.options.enableScrolling && ref.leafletMap.dragging.enable();
+    })
+    .on('contextmenu', function(event, edgeData) {
+      const idx = Number(this.getAttribute('data-index'));
+      showContextMenu(event, [
+        { label: 'Edit Edge', action: () => {
+            ref.mapCanvas.emit(signals.private.EDIT_EDGE_DIALOG_VISIBLE,
+              { object: edgeData, index: idx, layer: layerId, type: 'edges' });
+        }},
+        { label: 'Add Vertex', action: () => addControlPoint(event, this, ref, layerId) },
+        { label: 'Delete Edge', destructive: true, action: () => {
+            ref.mapCanvas.emit(signals.private.EDIT_SELECTION_SET,
+              { object: edgeData, index: idx, layer: layerId, type: 'edges' });
+            ref.mapCanvas.editingInterface?.deleteSelection({ stopPropagation: () => {} });
+        }},
+      ], ref);
     });
 
   const setEditSelection = (evtData) => {

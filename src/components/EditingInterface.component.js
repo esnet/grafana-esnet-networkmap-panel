@@ -41,6 +41,12 @@ class EditingInterface extends BindableHTMLElement {
             this.render();
         });
 
+        this.setEditEdgeData(this.mapCanvas.lastValue(signals.private.EDIT_EDGE_DIALOG_VISIBLE));
+        this.mapCanvas.listen(signals.private.EDIT_EDGE_DIALOG_VISIBLE, (evtData)=>{
+            this.setEditEdgeData(evtData);
+            this.render();
+        });
+
         this.setEditSelection(this.mapCanvas.lastValue(signals.private.EDIT_SELECTION_SET));
         this.mapCanvas.listen(signals.private.EDIT_SELECTION_SET, (evtData)=>{
             this._currentEditSelection = evtData;
@@ -143,7 +149,23 @@ class EditingInterface extends BindableHTMLElement {
             this._selectedType = evtData['type'];
             this._spliceIndex = evtData['index'];
             this.selectedLayer = evtData['layer'];
-            this._dialog = "node";            
+            this._dialog = "node";
+        } else {
+            this._dialog = false;
+        }
+    }
+
+    setEditEdgeData(evtData){
+        if(evtData){
+            this._selectedObject = evtData['object'];
+            this._selectedType = evtData['type'];
+            this._spliceIndex = evtData['index'];
+            this.selectedLayer = evtData['layer'];
+            if(evtData['object']){
+                // Editing an existing edge — pre-populate style fields from meta
+                this.setSrcDstOptions();
+            }
+            this._dialog = "edge";
         } else {
             this._dialog = false;
         }
@@ -307,17 +329,49 @@ class EditingInterface extends BindableHTMLElement {
             this.mapCanvas?.map?.renderMap(); // repaint re-renders the topology layers
         }, 10);
     }
+    _readEdgeStyleFields(){
+        // Read style fields from the edge dialog form
+        const edgeStyle = this.shadow.querySelector('#edge_style')?.value || null;
+        const badgeTemplate = this.shadow.querySelector('#edge_badge_template')?.value || null;
+        const q1 = this.shadow.querySelector('#edge_badge_q1')?.checked;
+        const mid = this.shadow.querySelector('#edge_badge_mid')?.checked;
+        const q3 = this.shadow.querySelector('#edge_badge_q3')?.checked;
+        return {
+            edgeStyle: edgeStyle || undefined,
+            badgeTemplate: badgeTemplate || undefined,
+            showBadges: (q1 !== undefined) ? [!!q1, !!mid, !!q3] : undefined,
+        };
+    }
+
     createMapEdge(e){
         e.stopPropagation();
         var edge_layer = this.shadow.querySelector('#edge_layer').value;
-        var node_source = this.shadow.querySelector('#node_source').value;
-        var node_destination = this.shadow.querySelector('#node_destination').value;
+        const styleFields = this._readEdgeStyleFields();
 
         const newTopology = [];
         var defaultLayer = {"nodes":[], "edges": []};
         for(let i=0; i<constants.LAYER_LIMIT; i++){
             newTopology.push(JSON.parse(JSON.stringify(this.mapCanvas?._topology?.[i] || defaultLayer)));
         }
+
+        // Edit scenario: update existing edge meta style fields only
+        if(this._selectedObject && this._spliceIndex !== null){
+            const edge = newTopology[edge_layer].edges[this._spliceIndex];
+            if(edge){
+                edge.meta = edge.meta || {};
+                if(styleFields.edgeStyle !== undefined) edge.meta.edgeStyle = styleFields.edgeStyle || undefined;
+                if(styleFields.badgeTemplate !== undefined) edge.meta.badgeTemplate = styleFields.badgeTemplate;
+                if(styleFields.showBadges !== undefined) edge.meta.showBadges = styleFields.showBadges;
+                this.mapCanvas.emit(signals.EDGE_UPDATED, { edge, layer: edge_layer });
+                this.mapCanvas.setTopology(newTopology);
+                this.hideDialogs();
+            }
+            return;
+        }
+
+        // Create scenario
+        var node_source = this.shadow.querySelector('#node_source').value;
+        var node_destination = this.shadow.querySelector('#node_destination').value;
 
         var coordinates = [null, null];
         for (let i = 0; i < newTopology[edge_layer].nodes.length; i++) {
@@ -331,8 +385,10 @@ class EditingInterface extends BindableHTMLElement {
         let newEdge = {
           name: node_source + '--' + node_destination,
           meta: {
-            endpoint_identifiers: {
-            },
+            endpoint_identifiers: {},
+            ...(styleFields.edgeStyle ? { edgeStyle: styleFields.edgeStyle } : {}),
+            ...(styleFields.badgeTemplate ? { badgeTemplate: styleFields.badgeTemplate } : {}),
+            ...(styleFields.showBadges ? { showBadges: styleFields.showBadges } : {}),
           },
           layer: edge_layer,
           azColor: this.mapCanvas.options?.layers?.[edge_layer]?.color || LAVENDER,
@@ -762,21 +818,21 @@ class EditingInterface extends BindableHTMLElement {
                     </table>
                   </form>
                 </div>
-                <!-- add edge dialog -->
+                <!-- add/edit edge dialog -->
                 <div class='dialog-form tight-form-func' id="add_edge_dialog" style="display: ${ this._dialog == 'edge' ? 'block' : 'none' }">
                   <form>
                     <table>
                         <tr>
                             <td class='heading-container'>
-                            <h2>Add an Edge</h2>
+                            <h2>${ this._selectedObject ? 'Edit Edge' : 'Add an Edge' }</h2>
                             </td>
                             <td class="right-aligned">
                               <input class="button" type="button" id="create_edge_cancel" value="Cancel" />
-                              <input class="button" type="button" id="create_edge" value="Create Edge" />
+                              <input class="button" type="button" id="create_edge" value="${ this._selectedObject ? 'Update Edge' : 'Create Edge' }" />
                             </td>
                         </tr>
                     </table>
-                    <table>
+                    <table style="display: ${ this._selectedObject ? 'none' : '' }">
                       <tr>
                         <td>
                           <label for="edge_layer">Layer:</label>
@@ -796,6 +852,36 @@ class EditingInterface extends BindableHTMLElement {
                         </td>
                         <td>${ this.renderSrcDstOptions('node_source') }</td>
                         <td>${ this.renderSrcDstOptions('node_destination') }</td>
+                      </tr>
+                    </table>
+                    <table>
+                      <tr>
+                        <td><label for="edge_style">Edge Style:</label></td>
+                        <td colspan="2">
+                          <select id="edge_style">
+                            <option value="" ${ !this._selectedObject?.meta?.edgeStyle ? 'selected' : '' }>Layer default (bidirectional)</option>
+                            <option value="bidirectional" ${ this._selectedObject?.meta?.edgeStyle === 'bidirectional' ? 'selected' : '' }>Bidirectional</option>
+                            <option value="split" ${ this._selectedObject?.meta?.edgeStyle === 'split' ? 'selected' : '' }>Split</option>
+                            <option value="unidirectional" ${ this._selectedObject?.meta?.edgeStyle === 'unidirectional' ? 'selected' : '' }>Unidirectional</option>
+                            <option value="none" ${ this._selectedObject?.meta?.edgeStyle === 'none' ? 'selected' : '' }>None (badges only)</option>
+                          </select>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><label>Badges:</label></td>
+                        <td colspan="2">
+                          <label><input type="checkbox" id="edge_badge_q1" ${ this._selectedObject?.meta?.showBadges?.[0] ? 'checked' : '' }> Q1</label>
+                          &nbsp;
+                          <label><input type="checkbox" id="edge_badge_mid" ${ this._selectedObject?.meta?.showBadges?.[1] ? 'checked' : '' }> Midpoint</label>
+                          &nbsp;
+                          <label><input type="checkbox" id="edge_badge_q3" ${ this._selectedObject?.meta?.showBadges?.[2] ? 'checked' : '' }> Q3</label>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><label for="edge_badge_template">Badge Template:</label></td>
+                        <td colspan="2">
+                          <textarea id="edge_badge_template" style="width:100%; height:60px; font-family:monospace; font-size:11px;">${ this._selectedObject?.meta?.badgeTemplate || '' }</textarea>
+                        </td>
                       </tr>
                     </table>
                   </form>
