@@ -4,6 +4,7 @@ import * as d3_import from './d3.min.js';
 // populate either with import or ES6 root-scope version
 const d3 = window['d3'] || d3_import;
 import { render as renderTemplate } from "./rubbercement.js"
+import DOMPurify from "./purify.es.mjs"
 import { defaultEdgeTooltip, defaultNodeTooltip } from "../../options.js";
 import * as L from "./leaflet-src.esm.js";
 import { signals } from '../../signals.js';
@@ -266,6 +267,69 @@ function renderEdges(g, data, ref, layerId) {
 
   var selection = ref.mapCanvas.lastValue(signals.SELECTION_SET);
   selectEdge(true)(selection);
+}
+
+function renderEdgeBadges(g, data, ref, layerId) {
+  const layerOptions = ref.mapCanvas.options.layers[layerId];
+  const showBadges = data.edges.length > 0 &&
+    (layerOptions.showBadges || data.edges.some(e => e.meta?.showBadges));
+
+  // Remove existing badges for this layer
+  g.selectAll('g.edge-badge').remove();
+
+  if (!showBadges) return;
+
+  const POSITIONS = [0.25, 0.50, 0.75];
+  const defaultTemplate = layerOptions.badgeTemplate;
+
+  data.edges.forEach((d) => {
+    const edgeBadges = d.meta?.showBadges ?? layerOptions.showBadges;
+    if (!edgeBadges) return;
+
+    const template = d.meta?.badgeTemplate || defaultTemplate;
+    if (!template) return;
+
+    // Find the AZ path element for position sampling
+    const name = sanitizeName(d.name);
+    const azPathEl = g.select(`.edge-az-${name}`).node();
+    if (!azPathEl) return;
+    const totalLen = azPathEl.getTotalLength();
+    if (!totalLen) return;
+
+    POSITIONS.forEach((fraction, i) => {
+      if (!edgeBadges[i]) return;
+
+      const pos = azPathEl.getPointAtLength(totalLen * fraction);
+
+      const context = {
+        name: d.name,
+        nodeA: d.nodeA,
+        nodeZ: d.nodeZ,
+        azValue: d.azValue,
+        zaValue: d.zaValue,
+        azDisplayValue: d.azDisplayValue,
+        zaDisplayValue: d.zaDisplayValue,
+        azColor: d.azColor,
+        zaColor: d.zaColor,
+        badgePosition: fraction,
+        meta: d.meta,
+        self: d,
+      };
+
+      let rendered;
+      try {
+        rendered = renderTemplate(template, context);
+        rendered = DOMPurify.sanitize(rendered);
+      } catch (_) {
+        return;
+      }
+
+      g.append('g')
+        .attr('class', `edge-badge edge-badge-${Math.round(fraction * 100)}`)
+        .attr('transform', `translate(${pos.x},${pos.y})`)
+        .html(rendered);
+    });
+  });
 }
 
 function deleteControlPoint(evt, d, edgeData, ref, layerId){
@@ -1231,6 +1295,7 @@ export class EsMap {
       // render nodes and edges
       renderNodes(topology_g, data, this, layerId);
       renderEdges(topology_g, data, this, layerId);
+      renderEdgeBadges(topology_g, data, this, layerId);
       // select all nodes and edges,
       let nodesAndEdges = topology_g.selectAll('g.node, path.edge');
       // then sort them into the proper z-index order
