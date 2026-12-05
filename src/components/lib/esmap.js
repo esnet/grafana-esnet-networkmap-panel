@@ -289,17 +289,34 @@ function renderEdgeBadges(g, data, ref, layerId) {
     const template = d.meta?.badgeTemplate || defaultTemplate;
     if (!template) return;
 
-    // Find the AZ path element for position sampling
+    // Find path elements for position sampling
     const name = sanitizeName(d.name);
     const azPathEl = g.select(`.edge-az-${name}`).node();
     if (!azPathEl) return;
-    const totalLen = azPathEl.getTotalLength();
-    if (!totalLen) return;
+    const azTotalLen = azPathEl.getTotalLength();
+    if (!azTotalLen) return;
+
+    const edgeStyle = d.meta?.edgeStyle || layerOptions.edgeStyle || 'bidirectional';
+    const zaPathEl = edgeStyle === 'split' ? g.select(`.edge-za-${name}`).node() : null;
+    const zaTotalLen = zaPathEl ? zaPathEl.getTotalLength() : 0;
 
     POSITIONS.forEach((fraction, i) => {
       if (!edgeBadges[i]) return;
 
-      const pos = azPathEl.getPointAtLength(totalLen * fraction);
+      // For split style: Q1 badge goes on center of AZ half, Q3 on center of ZA half
+      let pos;
+      if (edgeStyle === 'split') {
+        if (fraction < 0.5 && zaPathEl) {
+          pos = azPathEl.getPointAtLength(azTotalLen * 0.5);
+        } else if (fraction > 0.5 && zaPathEl) {
+          pos = zaPathEl.getPointAtLength(zaTotalLen * 0.5);
+        } else {
+          // midpoint: geometric center (meet point)
+          pos = azPathEl.getPointAtLength(azTotalLen);
+        }
+      } else {
+        pos = azPathEl.getPointAtLength(azTotalLen * fraction);
+      }
 
       const context = {
         name: d.name,
