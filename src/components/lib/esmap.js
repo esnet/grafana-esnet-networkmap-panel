@@ -291,9 +291,21 @@ function renderEdgeBadges(g, data, ref, layerId) {
 
     // Find path elements for position sampling
     const name = sanitizeName(d.name);
-    const azPathEl = g.select(`.edge-az-${name}`).node();
-    if (!azPathEl) return;
-    const azTotalLen = azPathEl.getTotalLength();
+    let azPathEl = g.select(`.edge-az-${name}`).node();
+    let azTotalLen = azPathEl ? azPathEl.getTotalLength() : 0;
+
+    // For 'none' style (or any style where paths are hidden), use controlPointPath
+    // to compute badge positions from the edge's underlying geometry
+    let tempSvgForBadge = null;
+    if (!azTotalLen && d.controlPointPath) {
+      tempSvgForBadge = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      const tempPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      tempPath.setAttribute('d', d.controlPointPath);
+      tempSvgForBadge.appendChild(tempPath);
+      document.body.appendChild(tempSvgForBadge);
+      azPathEl = tempPath;
+      azTotalLen = tempPath.getTotalLength();
+    }
     if (!azTotalLen) return;
 
     const edgeStyle = d.meta?.edgeStyle || layerOptions.edgeStyle || 'bidirectional';
@@ -351,6 +363,8 @@ function renderEdgeBadges(g, data, ref, layerId) {
       // Use innerHTML directly on the SVG group node
       badgeG.node().innerHTML = rendered;
     });
+
+    if (tempSvgForBadge) document.body.removeChild(tempSvgForBadge);
   });
 }
 
