@@ -160,14 +160,11 @@ class EditingInterface extends BindableHTMLElement {
             this._selectedObject = evtData['object'];
             this._selectedType = evtData['type'];
             this._spliceIndex = evtData['index'];
-            this.selectedLayer = evtData['layer'];
-            if(evtData['object']){
-                // Editing an existing edge — pre-populate style fields from meta
-                this.setSrcDstOptions();
-            }
-            this._dialog = "edge";
+            this._selectedLayer = evtData['layer'];
+            this.setSrcDstOptions();
+            this.dialog = "edge";  // use setter so render() fires
         } else {
-            this._dialog = false;
+            this.dialog = false;
         }
     }
 
