@@ -337,7 +337,12 @@ function renderEdgeBadges(g, data, ref, layerId) {
       const sampleAt = edgeStyle === 'split' ? lenForAngle * 0.5 : lenForAngle * fraction;
       const p1 = pathForAngle.getPointAtLength(Math.max(0, sampleAt - epsilon));
       const p2 = pathForAngle.getPointAtLength(Math.min(lenForAngle, sampleAt + epsilon));
-      const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+      // For ZA side of split style the path runs endpoint→midpoint (reversed direction),
+      // so flip the subtraction to keep the angle in the readable AZ orientation.
+      const isZASplit = edgeStyle === 'split' && fraction > 0.5;
+      const angle = isZASplit
+        ? Math.atan2(p1.y - p2.y, p1.x - p2.x) * 180 / Math.PI
+        : Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
       const perpendicularAngle = angle + 90;
 
       const context = {
