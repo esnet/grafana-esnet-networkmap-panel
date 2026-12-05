@@ -330,6 +330,16 @@ function renderEdgeBadges(g, data, ref, layerId) {
         pos = azPathEl.getPointAtLength(azTotalLen * fraction);
       }
 
+      // Compute tangent angle at this badge position (degrees; 0 = rightward)
+      const epsilon = 1;
+      const pathForAngle = (edgeStyle === 'split' && fraction > 0.5 && zaPathEl) ? zaPathEl : azPathEl;
+      const lenForAngle = pathForAngle.getTotalLength();
+      const sampleAt = edgeStyle === 'split' ? lenForAngle * 0.5 : lenForAngle * fraction;
+      const p1 = pathForAngle.getPointAtLength(Math.max(0, sampleAt - epsilon));
+      const p2 = pathForAngle.getPointAtLength(Math.min(lenForAngle, sampleAt + epsilon));
+      const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+      const perpendicularAngle = angle + 90;
+
       const context = {
         name: d.name,
         nodeA: d.nodeA,
@@ -341,6 +351,8 @@ function renderEdgeBadges(g, data, ref, layerId) {
         azColor: d.azColor,
         zaColor: d.zaColor,
         badgePosition: fraction,
+        angle,            // tangent angle in degrees (0 = rightward, follows edge direction)
+        perpendicularAngle,  // angle + 90 — use for labels that read perpendicular to edge
         meta: d.meta,
         self: d,
       };
