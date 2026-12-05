@@ -183,9 +183,11 @@
             const w = parseInt(document.getElementById("edgeWidth").value);
 
             const topo = JSON.parse(JSON.stringify(TOPOLOGY_BASE));
-            topo[0].edges.forEach(e => {
+            topo[0].edges.forEach((e, i) => {
                 e.azColor = az;
                 e.zaColor = za;
+                e.azDisplayValue = `${5 + i * 2} Gbps`;
+                e.zaDisplayValue = `${3 + i} Gbps`;
             });
 
             const opts = {
@@ -216,9 +218,11 @@
             const za = document.getElementById("zaColor").value;
 
             const topo = JSON.parse(JSON.stringify(TOPOLOGY_BASE));
-            topo[0].edges.forEach(e => {
+            topo[0].edges.forEach((e, i) => {
                 e.azColor = az;
                 e.zaColor = za;
+                e.azDisplayValue = `${5 + i * 2} Gbps`;
+                e.zaDisplayValue = `${3 + i} Gbps`;
                 if (edgeStyles[e.name]) {
                     e.meta.edgeStyle = edgeStyles[e.name];
                 } else {
