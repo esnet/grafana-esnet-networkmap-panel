@@ -67,6 +67,18 @@
     </div>
 
     <div class="map-card" style="margin-top:16px">
+        <h2>Rotated badges <span class="badge new">new</span></h2>
+        <p>Q1/Q3 badges rotated to align with the edge using <code>rotate(${angle})</code>.</p>
+        <esnet-map-canvas id="canvas-rotated" height="300"></esnet-map-canvas>
+    </div>
+
+    <div class="map-card" style="margin-top:16px">
+        <h2>Midpoint A↔Z badge <span class="badge new">new</span></h2>
+        <p>Single midpoint badge showing both directions stacked.</p>
+        <esnet-map-canvas id="canvas-midpoint" height="300"></esnet-map-canvas>
+    </div>
+
+    <div class="map-card" style="margin-top:16px">
         <h2>Per-edge override demo <span class="badge new">new</span></h2>
         <p>Layer style is <strong>bidirectional</strong>. Individual edges override via <code>edge.meta.edgeStyle</code>.</p>
         <div class="per-edge-controls">
@@ -172,9 +184,22 @@
             split:     document.getElementById("canvas-split"),
             uni:       document.getElementById("canvas-uni"),
             none:      document.getElementById("canvas-none"),
+            rotated:   document.getElementById("canvas-rotated"),
+            midpoint:  document.getElementById("canvas-midpoint"),
             notraffic: document.getElementById("canvas-notraffic"),
             peredge:   document.getElementById("canvas-peredge"),
         };
+
+        const ROTATED_BADGE_TEMPLATE = '<g transform="rotate(${angle})">'
+            + '<rect x="-22" y="-10" width="44" height="20" rx="3" fill="${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'}" opacity="0.9"/>'
+            + '<text text-anchor="middle" dy="0.35em" fill="white" font-size="10" font-family="sans-serif">${(badgePosition < 0.5 ? azDisplayValue : zaDisplayValue) || \'?\'}</text>'
+            + '</g>';
+
+        const MIDPOINT_BOTH_TEMPLATE =
+            '<rect x="-24" y="-22" width="48" height="44" rx="3" fill="#333" opacity="0.85"/>'
+            + '<text x="-14" text-anchor="middle" y="-8" fill="${azColor || \'#888\'}" font-size="9" font-family="sans-serif">▶ ${azDisplayValue || \'?\'}</text>'
+            + '<line x1="-20" y1="0" x2="20" y2="0" stroke="#666" stroke-width="1"/>'
+            + '<text x="-14" text-anchor="middle" y="12" fill="${zaColor || \'#888\'}" font-size="9" font-family="sans-serif">◀ ${zaDisplayValue || \'?\'}</text>';
 
         // Initialize all canvases
         Object.values(canvases).forEach(c => c.setTopology(JSON.parse(JSON.stringify(TOPOLOGY_BASE))));
@@ -183,6 +208,8 @@
         canvases.uni.setOptions(makeOptions("unidirectional"));
         canvases.none.setOptions(makeOptions("none"));
         canvases.notraffic.setOptions(makeOptions("bidirectional"));  // no traffic set — gray fallback
+        canvases.rotated.setOptions(makeOptions("bidirectional", { showBadges: [true, false, true], badgeTemplate: ROTATED_BADGE_TEMPLATE }));
+        canvases.midpoint.setOptions(makeOptions("bidirectional", { showBadges: [false, true, false], badgeTemplate: MIDPOINT_BOTH_TEMPLATE }));
         canvases.peredge.setOptions(makeOptions("bidirectional"));
 
         // Traffic color application
@@ -214,6 +241,10 @@
             canvases.uni.setOptions(opts.unidirectional);
             canvases.none.setTopology(JSON.parse(JSON.stringify(topo)));
             canvases.none.setOptions(opts.none);
+            canvases.rotated.setTopology(JSON.parse(JSON.stringify(topo)));
+            canvases.rotated.setOptions(makeOptions("bidirectional", { edgeWidth: w, showBadges: [true, false, true], badgeTemplate: ROTATED_BADGE_TEMPLATE }));
+            canvases.midpoint.setTopology(JSON.parse(JSON.stringify(topo)));
+            canvases.midpoint.setOptions(makeOptions("bidirectional", { edgeWidth: w, showBadges: [false, true, false], badgeTemplate: MIDPOINT_BOTH_TEMPLATE }));
             // peredge gets traffic too — applyPerEdge will re-apply style overrides
             canvases.peredge.setTopology(JSON.parse(JSON.stringify(topo)));
             canvases.peredge.setOptions(makeOptions("bidirectional", { edgeWidth: w }));
