@@ -66,6 +66,12 @@
     </div>
 
     <div class="map-card" style="margin-top:16px">
+        <h2>No traffic data <span class="badge new">new</span></h2>
+        <p>Badges visible but no traffic matched — shows gray fallback and empty labels.</p>
+        <esnet-map-canvas id="canvas-notraffic" height="300"></esnet-map-canvas>
+    </div>
+
+    <div class="map-card" style="margin-top:16px">
         <h2>Per-edge override demo <span class="badge new">new</span></h2>
         <p>Layer style is <strong>bidirectional</strong>. Individual edges override via <code>edge.meta.edgeStyle</code>.</p>
         <div class="per-edge-controls">
@@ -161,11 +167,12 @@
         }
 
         const canvases = {
-            bidi:    document.getElementById("canvas-bidi"),
-            split:   document.getElementById("canvas-split"),
-            uni:     document.getElementById("canvas-uni"),
-            none:    document.getElementById("canvas-none"),
-            peredge: document.getElementById("canvas-peredge"),
+            bidi:      document.getElementById("canvas-bidi"),
+            split:     document.getElementById("canvas-split"),
+            uni:       document.getElementById("canvas-uni"),
+            none:      document.getElementById("canvas-none"),
+            notraffic: document.getElementById("canvas-notraffic"),
+            peredge:   document.getElementById("canvas-peredge"),
         };
 
         // Initialize all canvases
@@ -174,6 +181,7 @@
         canvases.split.setOptions(makeOptions("split"));
         canvases.uni.setOptions(makeOptions("unidirectional"));
         canvases.none.setOptions(makeOptions("none"));
+        canvases.notraffic.setOptions(makeOptions("bidirectional"));  // no traffic set — gray fallback
         canvases.peredge.setOptions(makeOptions("bidirectional"));
 
         // Traffic color application
@@ -205,6 +213,12 @@
             canvases.uni.setOptions(opts.unidirectional);
             canvases.none.setTopology(JSON.parse(JSON.stringify(topo)));
             canvases.none.setOptions(opts.none);
+            // peredge gets traffic too — applyPerEdge will re-apply style overrides
+            canvases.peredge.setTopology(JSON.parse(JSON.stringify(topo)));
+            canvases.peredge.setOptions(makeOptions("bidirectional", { edgeWidth: w }));
+            // notraffic: topology with no azColor/azDisplayValue — intentionally left bare
+            canvases.notraffic.setTopology(JSON.parse(JSON.stringify(TOPOLOGY_BASE)));
+            canvases.notraffic.setOptions(makeOptions("bidirectional", { edgeWidth: w }));
         };
 
         // Per-edge override
