@@ -66,12 +66,6 @@
     </div>
 
     <div class="map-card" style="margin-top:16px">
-        <h2>No traffic data <span class="badge new">new</span></h2>
-        <p>Badges visible but no traffic matched — shows gray fallback and empty labels.</p>
-        <esnet-map-canvas id="canvas-notraffic" height="300"></esnet-map-canvas>
-    </div>
-
-    <div class="map-card" style="margin-top:16px">
         <h2>Per-edge override demo <span class="badge new">new</span></h2>
         <p>Layer style is <strong>bidirectional</strong>. Individual edges override via <code>edge.meta.edgeStyle</code>.</p>
         <div class="per-edge-controls">
@@ -95,6 +89,12 @@
             </select></label>
         </div>
         <esnet-map-canvas id="canvas-peredge" height="300"></esnet-map-canvas>
+    </div>
+
+    <div class="map-card" style="margin-top:16px">
+        <h2>No traffic data <span class="badge new">new</span></h2>
+        <p>Badges visible but no traffic matched — shows gray fallback and <code>?</code> placeholder.</p>
+        <esnet-map-canvas id="canvas-notraffic" height="300"></esnet-map-canvas>
     </div>
 
     <script type="module">
@@ -160,7 +160,7 @@
                     name: "Demo",
                     edgeStyle: edgeStyle,
                     showBadges: [true, false, true],
-                    badgeTemplate: '<rect x="-22" y="-10" width="44" height="20" rx="3" fill="${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'}" opacity="0.9"/><text text-anchor="middle" dy="0.35em" fill="white" font-size="10" font-family="sans-serif">${badgePosition < 0.5 ? azDisplayValue : zaDisplayValue}</text>',
+                    badgeTemplate: '<rect x="-22" y="-10" width="44" height="20" rx="3" fill="${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'}" opacity="0.9"/><text text-anchor="middle" dy="0.35em" fill="white" font-size="10" font-family="sans-serif">${(badgePosition < 0.5 ? azDisplayValue : zaDisplayValue) || \'?\'}</text>',
                     ...extraLayer,
                 }]
             };

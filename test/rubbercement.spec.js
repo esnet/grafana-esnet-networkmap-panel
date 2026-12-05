@@ -159,6 +159,18 @@ describe("rubbercement render()", () => {
             const ctx = { badgePosition: 0.75, azColor: "", zaColor: "" };
             expect(render(DEFAULT, ctx)).toContain('fill="#555"');
         });
+
+        it("display value OR '?' shows placeholder when no traffic matched", () => {
+            expect(render("${azDisplayValue || '?'}", { azDisplayValue: "" })).toEqual("?");
+            expect(render("${azDisplayValue || '?'}", { azDisplayValue: "5 Gbps" })).toEqual("5 Gbps");
+            expect(render("${azDisplayValue || '?'}", {})).toEqual("?");
+        });
+
+        it("full default badge template shows ? when no display value", () => {
+            const DEFAULT = '<text>${(badgePosition < 0.5 ? azDisplayValue : zaDisplayValue) || \'?\'}</text>';
+            const ctx = { badgePosition: 0.25, azDisplayValue: "", zaDisplayValue: "" };
+            expect(render(DEFAULT, ctx)).toContain(">?<");
+        });
     });
 
     // -------------------------------------------------------------------------

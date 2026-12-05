@@ -286,7 +286,7 @@ function renderEdgeBadges(g, data, ref, layerId) {
     const edgeBadges = d.meta?.showBadges ?? layerOptions.showBadges;
     if (!edgeBadges) return;
 
-    const DEFAULT_BADGE_TEMPLATE = '<rect x="-22" y="-10" width="44" height="20" rx="3" fill="${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'}" opacity="0.9"/><text text-anchor="middle" dy="0.35em" fill="white" font-size="10" font-family="sans-serif">${badgePosition < 0.5 ? azDisplayValue : zaDisplayValue}</text>';
+    const DEFAULT_BADGE_TEMPLATE = '<rect x="-22" y="-10" width="44" height="20" rx="3" fill="${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'}" opacity="0.9"/><text text-anchor="middle" dy="0.35em" fill="white" font-size="10" font-family="sans-serif">${(badgePosition < 0.5 ? azDisplayValue : zaDisplayValue) || \'?\'}</text>';
     const template = d.meta?.badgeTemplate || defaultTemplate || DEFAULT_BADGE_TEMPLATE;
 
     // Find path elements for position sampling
