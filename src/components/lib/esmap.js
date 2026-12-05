@@ -319,15 +319,20 @@ function renderEdgeBadges(g, data, ref, layerId) {
       let rendered;
       try {
         rendered = renderTemplate(template, context);
-        rendered = DOMPurify.sanitize(rendered);
+        // Wrap in <svg> so DOMPurify parses in SVG context (preserves rect, text, etc.)
+        const wrapped = DOMPurify.sanitize(`<svg>${rendered}</svg>`, { ADD_TAGS: ['foreignobject'] });
+        // Strip the wrapper tags
+        rendered = wrapped.replace(/^<svg>/, '').replace(/<\/svg>$/, '');
       } catch (_) {
         return;
       }
+      if (!rendered) return;
 
-      g.append('g')
+      const badgeG = g.append('g')
         .attr('class', `edge-badge edge-badge-${Math.round(fraction * 100)}`)
-        .attr('transform', `translate(${pos.x},${pos.y})`)
-        .html(rendered);
+        .attr('transform', `translate(${pos.x},${pos.y})`);
+      // Use innerHTML directly on the SVG group node
+      badgeG.node().innerHTML = rendered;
     });
   });
 }
