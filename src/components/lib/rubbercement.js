@@ -73,11 +73,19 @@ function evalExpr(expr, variables, fallback = '') {
         return resolveObjPath(expr, variables, fallback);
     }
     try {
-        // Build a function that has all variable keys in scope
-        const keys = Object.keys(variables);
-        const vals = keys.map(k => variables[k]);
+        // Seed globals needed in templates alongside user variables.
+        // Proxy has:()=>true ensures missing user vars resolve to undefined
+        // rather than falling through to outer scope (ReferenceError).
+        const ctx = {
+            Math, parseInt, parseFloat, Number, String, Boolean, Array, Object, JSON,
+            ...variables,
+        };
+        const safeVars = new Proxy(ctx, {
+            has: () => true,
+            get: (t, k) => (k in t ? t[k] : undefined),
+        });
         // eslint-disable-next-line no-new-func
-        const result = new Function(...keys, `return (${expr});`)(...vals);
+        const result = new Function('vars', `with(vars) { return (${expr}); }`)(safeVars);
         if (result === undefined || result === null) return fallback;
         return typeof result === 'string' ? result : JSON.stringify(result);
     } catch (_) {

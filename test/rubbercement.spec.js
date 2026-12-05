@@ -115,6 +115,53 @@ describe("rubbercement render()", () => {
     });
 
     // -------------------------------------------------------------------------
+    // OR / nullish fallbacks (key for badge color when no traffic matched)
+    // -------------------------------------------------------------------------
+
+    describe("OR fallback patterns", () => {
+        it("returns fallback string when variable is falsy (empty string)", () => {
+            expect(render("${color || '#555'}", { color: "" })).toEqual("#555");
+        });
+
+        it("returns fallback string when variable is undefined", () => {
+            expect(render("${color || '#555'}", {})).toEqual("#555");
+        });
+
+        it("returns actual value when variable is truthy", () => {
+            expect(render("${color || '#555'}", { color: "#e63946" })).toEqual("#e63946");
+        });
+
+        it("handles complex ternary + OR: direction-aware badge color fallback", () => {
+            const ctx = { badgePosition: 0.25, azColor: "#e63946", zaColor: "#2a9d8f" };
+            expect(render("${(badgePosition < 0.5 ? azColor : zaColor) || '#555'}", ctx)).toEqual("#e63946");
+        });
+
+        it("complex ternary + OR picks ZA side for Q3", () => {
+            const ctx = { badgePosition: 0.75, azColor: "#e63946", zaColor: "#2a9d8f" };
+            expect(render("${(badgePosition < 0.5 ? azColor : zaColor) || '#555'}", ctx)).toEqual("#2a9d8f");
+        });
+
+        it("complex ternary + OR falls back to #555 when both colors missing", () => {
+            const ctx = { badgePosition: 0.25, azColor: "", zaColor: "" };
+            expect(render("${(badgePosition < 0.5 ? azColor : zaColor) || '#555'}", ctx)).toEqual("#555");
+        });
+
+        it("full default badge template renders correctly with traffic data", () => {
+            const DEFAULT = '<rect fill="${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'}" /><text>${badgePosition < 0.5 ? azDisplayValue : zaDisplayValue}</text>';
+            const ctx = { badgePosition: 0.25, azColor: "#e63946", zaColor: "#2a9d8f", azDisplayValue: "5 Gbps", zaDisplayValue: "3 Gbps" };
+            const result = render(DEFAULT, ctx);
+            expect(result).toContain('fill="#e63946"');
+            expect(result).toContain('>5 Gbps<');
+        });
+
+        it("full default badge template falls back when no colors set", () => {
+            const DEFAULT = '<rect fill="${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'}" />';
+            const ctx = { badgePosition: 0.75, azColor: "", zaColor: "" };
+            expect(render(DEFAULT, ctx)).toContain('fill="#555"');
+        });
+    });
+
+    // -------------------------------------------------------------------------
     // Method calls
     // -------------------------------------------------------------------------
 
