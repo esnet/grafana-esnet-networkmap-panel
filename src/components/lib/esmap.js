@@ -356,7 +356,7 @@ function renderEdgeBadges(g, data, ref, layerId) {
       ' fill="${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'}"' +
       ' stroke="${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'}" stroke-width="1.5" opacity="0.95"/>' +
       '<text text-anchor="middle" dy="0.35em" fill="white" font-size="10" font-weight="bold" font-family="sans-serif"' +
-      ' style="filter: drop-shadow(0 0 1px rgba(0,0,0,0.4))">' +
+      ' style="filter: drop-shadow(0 0 1px rgba(0,0,0,0.5))">' +
       '${(badgePosition < 0.5 ? azDisplayValue : zaDisplayValue) || \'?\'}</text>';
     const template = d.meta?.badgeTemplate || defaultTemplate || DEFAULT_BADGE_TEMPLATE;
 
