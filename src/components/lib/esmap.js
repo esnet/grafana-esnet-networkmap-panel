@@ -353,9 +353,10 @@ function renderEdgeBadges(g, data, ref, layerId) {
 
     const DEFAULT_BADGE_TEMPLATE =
       '<rect x="-22" y="-10" width="44" height="20" rx="3"' +
-      ' fill="color-mix(in srgb, ${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'} 80%, #000)"' +
+      ' fill="${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'}"' +
       ' stroke="${(badgePosition < 0.5 ? azColor : zaColor) || \'#555\'}" stroke-width="1.5" opacity="0.95"/>' +
-      '<text text-anchor="middle" dy="0.35em" fill="white" font-size="10" font-family="sans-serif">' +
+      '<text text-anchor="middle" dy="0.35em" fill="white" font-size="10" font-weight="bold" font-family="sans-serif"' +
+      ' style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6))">' +
       '${(badgePosition < 0.5 ? azDisplayValue : zaDisplayValue) || \'?\'}</text>';
     const template = d.meta?.badgeTemplate || defaultTemplate || DEFAULT_BADGE_TEMPLATE;
 
