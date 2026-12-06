@@ -829,7 +829,7 @@ class EditingInterface extends BindableHTMLElement {
                             </td>
                         </tr>
                     </table>
-                    <table style="display: ${ this._selectedObject ? 'none' : '' }">
+                    <table>
                       <tr>
                         <td>
                           <label for="edge_layer">Layer:</label>

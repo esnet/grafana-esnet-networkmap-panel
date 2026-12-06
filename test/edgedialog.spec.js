@@ -112,13 +112,13 @@ describe("Edit Edge dialog", () => {
             expect(srcTable?.style.display).not.toEqual("none");
         });
 
-        it("src/dst table hidden in edit mode", () => {
+        it("src/dst table visible in edit mode", () => {
             const canvas = makeCanvas("test-edge-src-edit");
             canvas.setEditMode("edge");
             const edge = TOPOLOGY[0].edges[0];
             canvas.emit(signals.private.EDIT_EDGE_DIALOG_VISIBLE, { object: edge, index: 0, layer: 0, type: "edges" });
             const srcTable = getEdgeDialog(canvas)?.querySelector("#node_source")?.closest("table");
-            expect(srcTable?.style.display).toEqual("none");
+            expect(srcTable?.style.display).not.toEqual("none");
         });
     });
 
