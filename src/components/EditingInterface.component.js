@@ -819,65 +819,49 @@ class EditingInterface extends BindableHTMLElement {
                 <div class='dialog-form tight-form-func' id="add_edge_dialog" style="display: ${ this._dialog == 'edge' ? 'block' : 'none' }">
                   <form>
                     <table>
-                        <tr>
-                            <td class='heading-container'>
-                            <h2>${ this._selectedObject ? 'Edit Edge' : 'Add an Edge' }</h2>
-                            </td>
-                            <td class="right-aligned">
-                              <input class="button" type="button" id="create_edge_cancel" value="Cancel" />
-                              <input class="button" type="button" id="create_edge" value="${ this._selectedObject ? 'Update Edge' : 'Create Edge' }" />
-                            </td>
-                        </tr>
-                    </table>
-                    <table>
                       <tr>
-                        <td>
-                          <label for="edge_layer">Layer:</label>
-                        </td>
-                        <td>
-                          <label for="node_source">Source:</label>
-                        </td>
-                        <td>
-                          <label for="node_destination">Destination:</label>
+                        <td><label for="edge_layer">Layer</label></td>
+                        <td><label for="node_source">Source</label></td>
+                        <td><label for="node_destination">Dest</label></td>
+                        <td class="right-aligned" colspan="2">
+                          <input class="button" type="button" id="create_edge_cancel" value="Cancel" />
+                          <input class="button" type="button" id="create_edge" value="${ this._selectedObject ? 'Update Edge' : 'Create Edge' }" />
                         </td>
                       </tr>
                       <tr>
-                        <td>
-                          <select id="edge_layer">
-                            ${selectedLayerOptions}
-                          </select>
-                        </td>
+                        <td><select id="edge_layer">${selectedLayerOptions}</select></td>
                         <td>${ this.renderSrcDstOptions('node_source') }</td>
                         <td>${ this.renderSrcDstOptions('node_destination') }</td>
+                        <td colspan="2"></td>
                       </tr>
-                    </table>
-                    <table>
                       <tr>
-                        <td><label for="edge_style">Edge Style:</label></td>
-                        <td colspan="2">
+                        <td><label for="edge_style">Edge Style</label></td>
+                        <td colspan="4"><label>Badges</label></td>
+                      </tr>
+                      <tr>
+                        <td>
                           <select id="edge_style">
-                            <option value="" ${ !this._selectedObject?.meta?.edgeStyle ? 'selected' : '' }>Layer default (bidirectional)</option>
+                            <option value="" ${ !this._selectedObject?.meta?.edgeStyle ? 'selected' : '' }>Layer default</option>
                             <option value="bidirectional" ${ this._selectedObject?.meta?.edgeStyle === 'bidirectional' ? 'selected' : '' }>Bidirectional</option>
                             <option value="split" ${ this._selectedObject?.meta?.edgeStyle === 'split' ? 'selected' : '' }>Split</option>
                             <option value="unidirectional" ${ this._selectedObject?.meta?.edgeStyle === 'unidirectional' ? 'selected' : '' }>Unidirectional</option>
-                            <option value="none" ${ this._selectedObject?.meta?.edgeStyle === 'none' ? 'selected' : '' }>None (badges only)</option>
+                            <option value="none" ${ this._selectedObject?.meta?.edgeStyle === 'none' ? 'selected' : '' }>None</option>
                           </select>
                         </td>
-                      </tr>
-                      <tr>
-                        <td><label>Badges:</label></td>
-                        <td colspan="2">
-                          <label><input type="checkbox" id="edge_badge_q1" ${ this._selectedObject?.meta?.showBadges?.[0] ? 'checked' : '' }> Q1</label>
+                        <td colspan="4">
+                          <label><input type="checkbox" id="edge_badge_q1" ${ this._selectedObject?.meta?.showBadges?.[0] ? 'checked' : '' }> First Quartile</label>
                           &nbsp;
                           <label><input type="checkbox" id="edge_badge_mid" ${ this._selectedObject?.meta?.showBadges?.[1] ? 'checked' : '' }> Midpoint</label>
                           &nbsp;
-                          <label><input type="checkbox" id="edge_badge_q3" ${ this._selectedObject?.meta?.showBadges?.[2] ? 'checked' : '' }> Q3</label>
+                          <label><input type="checkbox" id="edge_badge_q3" ${ this._selectedObject?.meta?.showBadges?.[2] ? 'checked' : '' }> 3rd Quartile</label>
                         </td>
                       </tr>
                       <tr>
-                        <td><label for="edge_badge_template">Badge Template:</label></td>
-                        <td colspan="2">
-                          <textarea id="edge_badge_template" style="width:100%; height:60px; font-family:monospace; font-size:11px;">${ this._selectedObject?.meta?.badgeTemplate || '' }</textarea>
+                        <td colspan="5"><label for="edge_badge_template">Badge Template</label></td>
+                      </tr>
+                      <tr>
+                        <td colspan="5">
+                          <textarea id="edge_badge_template" rows="3" style="width:100%; font-family:monospace; font-size:11px; box-sizing:border-box;">${ this._selectedObject?.meta?.badgeTemplate || '' }</textarea>
                         </td>
                       </tr>
                     </table>

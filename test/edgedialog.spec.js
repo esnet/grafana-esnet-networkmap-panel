@@ -63,39 +63,23 @@ describe("Edit Edge dialog", () => {
     // -------------------------------------------------------------------------
 
     describe("title", () => {
-        it("shows 'Add an Edge' when no object (create mode)", () => {
+        it("submit button says 'Create Edge' when no object (create mode)", () => {
             const canvas = makeCanvas("test-edge-title-add");
-            canvas.setEditMode("edge");
-            canvas.emit(signals.private.EDIT_EDGE_DIALOG_VISIBLE, { object: null, index: null, layer: 0, type: "edges" });
-            const h2 = getEdgeDialog(canvas)?.querySelector("h2");
-            expect(h2?.textContent?.trim()).toEqual("Add an Edge");
-        });
-
-        it("shows 'Edit Edge' when object provided (edit mode)", () => {
-            const canvas = makeCanvas("test-edge-title-edit");
-            canvas.setEditMode("edge");
-            const edge = TOPOLOGY[0].edges[0];
-            canvas.emit(signals.private.EDIT_EDGE_DIALOG_VISIBLE, { object: edge, index: 0, layer: 0, type: "edges" });
-            const h2 = getEdgeDialog(canvas)?.querySelector("h2");
-            expect(h2?.textContent?.trim()).toEqual("Edit Edge");
-        });
-
-        it("submit button says 'Create Edge' in create mode", () => {
-            const canvas = makeCanvas("test-edge-btn-create");
             canvas.setEditMode("edge");
             canvas.emit(signals.private.EDIT_EDGE_DIALOG_VISIBLE, { object: null, index: null, layer: 0, type: "edges" });
             const btn = getEdgeDialog(canvas)?.querySelector("#create_edge");
             expect(btn?.value).toEqual("Create Edge");
         });
 
-        it("submit button says 'Update Edge' in edit mode", () => {
-            const canvas = makeCanvas("test-edge-btn-update");
+        it("submit button says 'Update Edge' when object provided (edit mode)", () => {
+            const canvas = makeCanvas("test-edge-title-edit");
             canvas.setEditMode("edge");
             const edge = TOPOLOGY[0].edges[0];
             canvas.emit(signals.private.EDIT_EDGE_DIALOG_VISIBLE, { object: edge, index: 0, layer: 0, type: "edges" });
             const btn = getEdgeDialog(canvas)?.querySelector("#create_edge");
             expect(btn?.value).toEqual("Update Edge");
         });
+
     });
 
     // -------------------------------------------------------------------------
