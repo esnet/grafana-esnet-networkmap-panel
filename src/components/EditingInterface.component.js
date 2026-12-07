@@ -326,40 +326,6 @@ class EditingInterface extends BindableHTMLElement {
             this.mapCanvas?.map?.renderMap(); // repaint re-renders the topology layers
         }, 10);
     }
-    renderEdgePreview(style) {
-        const W = 100, H = 50, cx = W / 2;
-        const az = `M 8 ${H/2 - 4} Q ${cx} ${H/2 - 14} ${W-8} ${H/2 - 4}`;
-        const za = `M ${W-8} ${H/2 + 4} Q ${cx} ${H/2 + 14} 8 ${H/2 + 4}`;
-        const center = `M 8 ${H/2} Q ${cx} ${H/2 - 10} ${W-8} ${H/2}`;
-        const azHalf = `M 8 ${H/2} Q ${cx/2} ${H/2 - 10} ${cx} ${H/2}`;
-        const zaHalf = `M ${W-8} ${H/2} Q ${W - cx/2} ${H/2 - 10} ${cx} ${H/2}`;
-
-        let paths = '';
-        if (style === 'split') {
-            paths = `<path d="${azHalf}" stroke="#e63946" stroke-width="2.5" fill="none"/>
-                     <path d="${zaHalf}" stroke="#2a9d8f" stroke-width="2.5" fill="none"/>
-                     <circle cx="${cx}" cy="${H/2}" r="2.5" fill="#888"/>`;
-        } else if (style === 'unidirectional') {
-            paths = `<path d="${center}" stroke="#e63946" stroke-width="2.5" fill="none"/>`;
-        } else if (style === 'none') {
-            paths = `<path d="${center}" stroke="#ccc" stroke-width="1.5" stroke-dasharray="4 3" fill="none"/>
-                     <circle cx="${cx}" cy="${H/2}" r="4" fill="#888" opacity="0.5"/>`;
-        } else {
-            // bidirectional (default)
-            paths = `<path d="${az}" stroke="#e63946" stroke-width="2.5" fill="none"/>
-                     <path d="${za}" stroke="#2a9d8f" stroke-width="2.5" fill="none"/>`;
-        }
-        return `<svg id="edge_preview_svg" width="${W}" height="${H}" style="border:1px solid #ddd; border-radius:4px; background:#f8f8f8; display:block;">
-          ${paths}
-        </svg>`;
-    }
-
-    updateEdgePreview(){
-        const style = this.shadow.querySelector('#edge_style')?.value || '';
-        const cell = this.shadow.querySelector('#edge_preview_cell');
-        if (cell) cell.innerHTML = this.renderEdgePreview(style);
-    }
-
     _readEdgeStyleFields(){
         // Read style fields from the edge dialog form
         const edgeStyle = this.shadow.querySelector('#edge_style')?.value || null;
@@ -861,9 +827,6 @@ class EditingInterface extends BindableHTMLElement {
                           <input class="button" type="button" id="create_edge_cancel" value="Cancel" />
                           <input class="button" type="button" id="create_edge" value="${ this._selectedObject ? 'Update Edge' : 'Create Edge' }" />
                         </td>
-                        <td rowspan="4" id="edge_preview_cell" style="vertical-align:middle; padding-left:8px; width:110px;">
-                          ${ this.renderEdgePreview(this._selectedObject?.meta?.edgeStyle || '') }
-                        </td>
                       </tr>
                       <tr>
                         <td><select id="edge_layer">${selectedLayerOptions}</select></td>
@@ -962,7 +925,6 @@ class EditingInterface extends BindableHTMLElement {
             "#create_edge@onclick": this.createMapEdge,
             "#create_edge_cancel@onclick": this.hideDialogs,
             "#edge_layer@onchange": this.showSrcDst,
-            "#edge_style@onchange": this.updateEdgePreview,
 
             "#delete_selection@onclick": this.deleteSelection,
 
