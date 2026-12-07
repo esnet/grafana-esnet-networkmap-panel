@@ -1461,9 +1461,12 @@ export class EsMap {
     var ref = this;
     ref.data[idx] = data;
     let lineGen = ref.lineGen;
-    if (data?.pathLayout?.type && d3.hasOwnProperty(data?.pathLayout?.type)){
-      let linefunc = d3[data.pathLayout.type];
-      lineGen = d3.line().curve(linefunc);
+    // Per-layer curveType from options takes priority over topology pathLayout
+    const layerCurveType = ref.mapCanvas.options?.layers?.[idx]?.curveType;
+    const topoCurveType = data?.pathLayout?.type;
+    const curveType = layerCurveType || topoCurveType;
+    if (curveType && d3.hasOwnProperty(curveType)) {
+      lineGen = d3.line().curve(d3[curveType]);
     }
     ref.curves[idx] = lineGen;
     var map_g = this.svg.append('g').attr('class', 'esmap');
