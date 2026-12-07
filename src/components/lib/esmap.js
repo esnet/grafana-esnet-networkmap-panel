@@ -9,6 +9,37 @@ import { defaultEdgeTooltip, defaultNodeTooltip } from "../../options.js";
 import * as L from "./leaflet-src.esm.js";
 import { signals } from '../../signals.js';
 
+// Custom D3 curve: horizontal step with rounded corners.
+// radius controls the corner rounding (px). 0 = sharp step, larger = rounder.
+// curveType name: "curveRoundedStep" — use with layerOptions.curveType
+function curveRoundedStepFactory(radius) {
+    return function(context) {
+        let pts = [];
+        return {
+            lineStart() { pts = []; },
+            point(x, y) { pts.push([x, y]); },
+            lineEnd() {
+                if (!pts.length) return;
+                context.moveTo(pts[0][0], pts[0][1]);
+                for (let i = 1; i < pts.length; i++) {
+                    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+                    const mx = (x0 + x1) / 2;
+                    const dy = y1 - y0, dx = x1 - x0;
+                    // If nearly flat, just draw a line
+                    if (Math.abs(dy) < 1) { context.lineTo(x1, y1); continue; }
+                    const r = Math.min(radius, Math.abs(dx / 2) * 0.9, Math.abs(dy) * 0.9);
+                    const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+                    context.lineTo(mx - sx * r, y0);
+                    context.quadraticCurveTo(mx, y0, mx, y0 + sy * r);
+                    context.lineTo(mx, y1 - sy * r);
+                    context.quadraticCurveTo(mx, y1, mx + sx * r, y1);
+                    context.lineTo(x1, y1);
+                }
+            },
+        };
+    };
+}
+
 // functions to calculate bearings between two points
 // Converts from degrees to radians.
 export function toRadians(degrees) {
@@ -1465,7 +1496,10 @@ export class EsMap {
     const layerCurveType = ref.mapCanvas.options?.layers?.[idx]?.curveType;
     const topoCurveType = data?.pathLayout?.type;
     const curveType = layerCurveType || topoCurveType;
-    if (curveType && d3.hasOwnProperty(curveType)) {
+    if (curveType === 'curveRoundedStep') {
+      const radius = ref.mapCanvas.options?.layers?.[idx]?.curveStepRadius ?? 15;
+      lineGen = d3.line().curve(curveRoundedStepFactory(radius));
+    } else if (curveType && d3.hasOwnProperty(curveType)) {
       lineGen = d3.line().curve(d3[curveType]);
     }
     ref.curves[idx] = lineGen;

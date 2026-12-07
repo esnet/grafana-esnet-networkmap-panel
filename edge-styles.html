@@ -204,11 +204,11 @@
         // Initialize all canvases
         Object.values(canvases).forEach(c => c.setTopology(JSON.parse(JSON.stringify(TOPOLOGY_BASE))));
         canvases.bidi.setOptions(makeOptions("bidirectional"));
-        canvases.split.setOptions(makeOptions("split", { curveType: "curveBumpX" }));
+        canvases.split.setOptions(makeOptions("split", { curveType: "curveRoundedStep", curveStepRadius: 20 }));
         canvases.uni.setOptions(makeOptions("unidirectional"));
         canvases.none.setOptions(makeOptions("none"));
         canvases.notraffic.setOptions(makeOptions("bidirectional"));  // no traffic set — gray fallback
-        canvases.rotated.setOptions(makeOptions("split", { curveType: "curveBumpX", showBadges: [true, false, true], badgeTemplate: ROTATED_BADGE_TEMPLATE }));
+        canvases.rotated.setOptions(makeOptions("split", { curveType: "curveRoundedStep", curveStepRadius: 20, showBadges: [true, false, true], badgeTemplate: ROTATED_BADGE_TEMPLATE }));
         canvases.midpoint.setOptions(makeOptions("bidirectional", { showBadges: [false, true, false], badgeTemplate: MIDPOINT_BOTH_TEMPLATE }));
         canvases.peredge.setOptions(makeOptions("bidirectional"));
 
@@ -228,7 +228,7 @@
 
             const opts = {
                 bidirectional: makeOptions("bidirectional", { edgeWidth: w }),
-                split:         makeOptions("split",         { edgeWidth: w, curveType: "curveBumpX" }),
+                split:         makeOptions("split",         { edgeWidth: w, curveType: "curveRoundedStep", curveStepRadius: 20 }),
                 unidirectional:makeOptions("unidirectional",{ edgeWidth: w }),
                 none:          makeOptions("none",          { edgeWidth: w }),
             };
@@ -242,7 +242,7 @@
             canvases.none.setTopology(JSON.parse(JSON.stringify(topo)));
             canvases.none.setOptions(opts.none);
             canvases.rotated.setTopology(JSON.parse(JSON.stringify(topo)));
-            canvases.rotated.setOptions(makeOptions("split", { edgeWidth: w, curveType: "curveBumpX", showBadges: [true, false, true], badgeTemplate: ROTATED_BADGE_TEMPLATE }));
+            canvases.rotated.setOptions(makeOptions("split", { edgeWidth: w, curveType: "curveRoundedStep", curveStepRadius: 20, showBadges: [true, false, true], badgeTemplate: ROTATED_BADGE_TEMPLATE }));
             canvases.midpoint.setTopology(JSON.parse(JSON.stringify(topo)));
             canvases.midpoint.setOptions(makeOptions("bidirectional", { edgeWidth: w, showBadges: [false, true, false], badgeTemplate: MIDPOINT_BOTH_TEMPLATE }));
             // peredge gets traffic too — applyPerEdge will re-apply style overrides
