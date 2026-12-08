@@ -86,6 +86,7 @@ export class MapCanvas extends BindableHTMLElement {
       'legendPosition',
       'legendDefaultBehavior',
       'thresholds',
+      'darkMode',
       'enableScrolling',
       'enableEditing',
       'enableMatchDebugging',
@@ -934,7 +935,8 @@ export class MapCanvas extends BindableHTMLElement {
     if (
       wasChanged('background', changed) ||
       wasChanged('enableNodeAnimation', changed) ||
-      wasChanged('enableEdgeAnimation', changed)
+      wasChanged('enableEdgeAnimation', changed) ||
+      wasChanged('darkMode', changed)
     ) {
       this.renderStyle();
     }
@@ -1239,6 +1241,17 @@ export class MapCanvas extends BindableHTMLElement {
           @keyframes crawl {
             0% {transform:translate(0,0);}
             100% {transform:translate(12px,0); }
+          }` : '' }
+
+          ${ this.options.darkMode ? `
+          #map-${this.instanceId} .leaflet-container {
+            background: #000;
+          }
+          #map-${this.instanceId} .leaflet-layer,
+          #map-${this.instanceId} .leaflet-control-zoom-in,
+          #map-${this.instanceId} .leaflet-control-zoom-out,
+          #map-${this.instanceId} .leaflet-control-attribution {
+            filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
           }` : '' }
       </style>
     `;

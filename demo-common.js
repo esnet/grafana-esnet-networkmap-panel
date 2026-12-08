@@ -6,6 +6,7 @@ const NAV_LINKS = [
     { href: "/autodetect.html", label: "Autodetect" },
     { href: "/node_matching.html", label: "Node Matching" },
     { href: "/edge-styles.html", label: "Edge Styles" },
+    { href: "/dark-mode.html",   label: "Dark Mode" },
 ];
 
 const CSS = `

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Dark Mode Demo — esnet-networkmap-panel</title>
+    <script type="module" src="./demo-common.js"></script>
+    <script type="module">
+        import "./src/components/MapCanvas.component.js";
+    </script>
+    <style>
+        .toggle-row { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+        .toggle-row label { font-weight: 600; }
+        .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .map-card { background: white; border-radius: 8px; padding: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+        .map-card.dark-card { background: #222; color: #eee; }
+        .map-card h2 { font-size: 1em; margin: 0 0 8px; }
+        esnet-map-canvas { display: block; }
+    </style>
+</head>
+<body>
+    <h1>Dark Mode Demo</h1>
+
+    <div class="toggle-row">
+        <label>Dark Mode:</label>
+        <label><input type="radio" name="mode" value="light" checked onchange="setMode(false)"> Light</label>
+        <label><input type="radio" name="mode" value="dark" onchange="setMode(true)"> Dark</label>
+    </div>
+
+    <div class="maps">
+        <div class="map-card" id="card-geo">
+            <h2>Geographic (tile map)</h2>
+            <esnet-map-canvas id="canvas-geo" height="350"></esnet-map-canvas>
+        </div>
+        <div class="map-card" id="card-plain">
+            <h2>Plain background</h2>
+            <esnet-map-canvas id="canvas-plain" height="350"></esnet-map-canvas>
+        </div>
+    </div>
+
+    <script type="module">
+        const TOPOLOGY = [{
+            name: "Demo", layer: "demo",
+            pathLayout: { type: "curveCardinal", tension: 0.6 },
+            edges: [
+                { name: "A--B", meta: { endpoint_identifiers: { names: ["A","B"] } }, coordinates: [[49,-106],[45,-102],[44,-96]], children: [], azColor: "#e63946", zaColor: "#2a9d8f", azDisplayValue: "5 Gbps", zaDisplayValue: "3 Gbps" },
+                { name: "B--C", meta: { endpoint_identifiers: { names: ["B","C"] } }, coordinates: [[44,-96],[48,-94],[52,-94]], children: [], azColor: "#e63946", zaColor: "#2a9d8f", azDisplayValue: "7 Gbps", zaDisplayValue: "4 Gbps" },
+                { name: "A--C", meta: { endpoint_identifiers: { names: ["A","C"] } }, coordinates: [[49,-106],[52,-101],[52,-94]], children: [], azColor: "#e63946", zaColor: "#2a9d8f", azDisplayValue: "9 Gbps", zaDisplayValue: "5 Gbps" },
+            ],
+            nodes: [
+                { name: "A", meta: {}, coordinate: [49,-106] },
+                { name: "B", meta: {}, coordinate: [44,-96] },
+                { name: "C", meta: {}, coordinate: [52,-94] },
+            ]
+        }];
+
+        const BASE_OPTS = {
+            initialViewStrategy: "center",
+            viewport: { center: { lat: 47, lng: -100 }, zoom: 4, top: null, left: null, bottom: null, right: null },
+            showSidebar: false, showViewControls: false,
+            enableScrolling: true, enableEditing: false,
+            enableEdgeAnimation: true, enableNodeAnimation: true,
+            topologySource: "json",
+            layers: [{ visible: true, color: "#888", endpointId: "names", nodeWidth: 5, edgeWidth: 3, pathOffset: 2, name: "Demo",
+                showBadges: [true, false, true],
+            }],
+        };
+
+        const geoOpts = { ...BASE_OPTS, background: "#e8ecf0", tileset: { geographic: "esri.shaded", boundaries: null, labels: null } };
+        const plainOpts = { ...BASE_OPTS, background: "#e8ecf0", tileset: { geographic: null, boundaries: null, labels: null } };
+
+        const geo = document.getElementById("canvas-geo");
+        const plain = document.getElementById("canvas-plain");
+
+        geo.setTopology(JSON.parse(JSON.stringify(TOPOLOGY)));
+        geo.setOptions(geoOpts);
+        plain.setTopology(JSON.parse(JSON.stringify(TOPOLOGY)));
+        plain.setOptions(plainOpts);
+
+        window.setMode = function(dark) {
+            document.getElementById("card-geo").className = dark ? "map-card dark-card" : "map-card";
+            document.getElementById("card-plain").className = dark ? "map-card dark-card" : "map-card";
+            geo.setOptions({ ...geoOpts, darkMode: dark, background: dark ? "#111" : "#e8ecf0" });
+            plain.setOptions({ ...plainOpts, darkMode: dark, background: dark ? "#111" : "#e8ecf0" });
+        };
+    </script>
+</body>
+</html>
