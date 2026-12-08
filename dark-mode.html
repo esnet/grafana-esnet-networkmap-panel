@@ -66,7 +66,8 @@
         };
 
         const geoOpts = { ...BASE_OPTS, background: "#e8ecf0", tileset: { geographic: "esri.shaded", boundaries: null, labels: null } };
-        const plainOpts = { ...BASE_OPTS, background: "#e8ecf0", tileset: { geographic: null, boundaries: null, labels: null } };
+        const plainOpts = { ...BASE_OPTS, background: "#e8ecf0", tileset: { geographic: null, boundaries: null, labels: null },
+            layers: [{ ...BASE_OPTS.layers[0], edgeStyle: "split", curveType: "curveRoundedStep", curveStepRadius: 5 }] };
 
         const geo = document.getElementById("canvas-geo");
         const plain = document.getElementById("canvas-plain");
