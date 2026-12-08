@@ -1253,17 +1253,20 @@ export class MapCanvas extends BindableHTMLElement {
           #map-${this.instanceId} .leaflet-control-attribution {
             filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
           }
+          /* tight-form-func covers all UI: dialogs, buttons, legend, tooltip, sidebar, zoom controls.
+             :where(.tight-form-func) baseline has zero specificity so this wins cleanly. */
+          #map-${this.instanceId} .tight-form-func,
           #map-${this.instanceId} div.tooltip-hover,
           #map-${this.instanceId} #sidebar-tooltip {
             background: #1a1a1a;
             color: #eee;
             border-color: #444;
           }
-          #map-${this.instanceId} .home-overlay > .button,
-          #map-${this.instanceId} .legend {
-            background: #1a1a1a;
+          #map-${this.instanceId} .tn-context-menu-item {
             color: #eee;
-            border-color: #444;
+          }
+          #map-${this.instanceId} .tn-context-menu-item--destructive {
+            color: #c0392b;
           }` : '' }
       </style>
     `;

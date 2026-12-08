@@ -93,23 +93,16 @@ describe("Dark mode", () => {
     });
 
     describe("UI element dark styles", () => {
-        it("applies dark background to .home-overlay buttons in dark mode", () => {
-            const canvas = makeCanvas("test-dark-buttons");
+        it("applies dark background via .tight-form-func in dark mode", () => {
+            const canvas = makeCanvas("test-dark-tight");
             const opts = JSON.parse(JSON.stringify(OPTIONS));
             opts.darkMode = true;
             canvas.setOptions(opts);
-            expect(getStyle(canvas)).toContain("home-overlay");
+            // tight-form-func covers dialogs, buttons, legend, zoom controls, sidebar
+            expect(getStyle(canvas)).toContain("tight-form-func");
         });
 
-        it("applies dark background to .legend in dark mode", () => {
-            const canvas = makeCanvas("test-dark-legend");
-            const opts = JSON.parse(JSON.stringify(OPTIONS));
-            opts.darkMode = true;
-            canvas.setOptions(opts);
-            expect(getStyle(canvas)).toContain(".legend");
-        });
-
-        it("does not apply dark button color (#1a1a1a) when darkMode is false", () => {
+        it("does not apply dark color (#1a1a1a) when darkMode is false", () => {
             const canvas = makeCanvas("test-light-buttons");
             const opts = JSON.parse(JSON.stringify(OPTIONS));
             opts.darkMode = false;
@@ -136,6 +129,29 @@ describe("Dark mode", () => {
             const styles = getStyle(canvas);
             // #1a1a1a should not appear outside dark mode
             expect(styles).not.toContain("#1a1a1a");
+        });
+
+        it("tight-form-func dark rule applies #1a1a1a background (beats :where() zero specificity)", () => {
+            const canvas = makeCanvas("test-dark-tight-specificity");
+            const opts = JSON.parse(JSON.stringify(OPTIONS));
+            opts.darkMode = true;
+            canvas.setOptions(opts);
+            // #map-instanceId .tight-form-func has specificity 0,1,1 which beats :where() at 0,0,0
+            const styles = getStyle(canvas);
+            expect(styles).toContain("tight-form-func");
+            expect(styles).toContain("#1a1a1a");
+        });
+
+        it("Grafana dark mode: :where(.tight-form-func) baseline has zero specificity so Grafana styles win", () => {
+            // This is a structural test — verify the CSS baseline uses :where() for zero specificity.
+            // Grafana's own .tight-form-func dark-mode rules will override it without needing options.darkMode.
+            const canvas = makeCanvas("test-grafana-dark-compat");
+            const opts = JSON.parse(JSON.stringify(OPTIONS));
+            opts.darkMode = false;
+            canvas.setOptions(opts);
+            // The base CSS should include :where(.tight-form-func) with #FFF baseline
+            const styles = getStyle(canvas);
+            expect(styles).toContain(":where(.tight-form-func)");
         });
     });
 });

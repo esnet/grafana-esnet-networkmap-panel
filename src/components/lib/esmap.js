@@ -320,12 +320,10 @@ function showContextMenu(event, items, ref) {
   removeContextMenu(container);
 
   const menu = document.createElement('div');
-  menu.className = 'tn-context-menu';
+  menu.className = 'tn-context-menu tight-form-func';
   Object.assign(menu.style, {
     position: 'absolute',
     zIndex: 10000,
-    background: 'white',
-    border: '1px solid #ccc',
     borderRadius: '4px',
     boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
     padding: '4px 0',
@@ -342,12 +340,13 @@ function showContextMenu(event, items, ref) {
   items.forEach(({ label, action, destructive }) => {
     const item = document.createElement('div');
     item.textContent = label;
+    item.className = 'tn-context-menu-item';
+    if (destructive) item.classList.add('tn-context-menu-item--destructive');
     Object.assign(item.style, {
       padding: '6px 14px',
       cursor: 'pointer',
-      color: destructive ? '#c0392b' : '#222',
     });
-    item.addEventListener('mouseenter', () => { item.style.background = '#f0f0f0'; });
+    item.addEventListener('mouseenter', () => { item.style.background = 'rgba(128,128,128,0.15)'; });
     item.addEventListener('mouseleave', () => { item.style.background = ''; });
     item.addEventListener('mousedown', (e) => {
       e.stopPropagation();

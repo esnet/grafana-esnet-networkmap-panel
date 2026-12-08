@@ -193,6 +193,10 @@ export const esmapCss = `
 div:where(.tight-form-func) { background: #FFF; }
 a:where(.tight-form-func) { background: #FFF; }
 
+.tn-context-menu { border: 1px solid #ccc; }
+.tn-context-menu-item { color: #222; }
+.tn-context-menu-item--destructive { color: #c0392b; }
+
 #\${instanceId} .animated-node { 
   transform: scale(1.5, 1.5);
 }
