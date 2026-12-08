@@ -1258,6 +1258,12 @@ export class MapCanvas extends BindableHTMLElement {
             background: #1a1a1a;
             color: #eee;
             border-color: #444;
+          }
+          #map-${this.instanceId} .home-overlay > .button,
+          #map-${this.instanceId} .legend {
+            background: #1a1a1a;
+            color: #eee;
+            border-color: #444;
           }` : '' }
       </style>
     `;
