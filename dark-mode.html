@@ -22,8 +22,8 @@
 
     <div class="toggle-row">
         <label>Dark Mode:</label>
-        <label><input type="radio" name="mode" value="light" checked onchange="setMode(false)"> Light</label>
-        <label><input type="radio" name="mode" value="dark" onchange="setMode(true)"> Dark</label>
+        <label><input type="radio" name="mode" value="light" onchange="setMode(false)"> Light</label>
+        <label><input type="radio" name="mode" value="dark" checked onchange="setMode(true)"> Dark</label>
     </div>
 
     <div class="maps">
@@ -77,11 +77,16 @@
         plain.setOptions(plainOpts);
 
         window.setMode = function(dark) {
+            document.body.style.background = dark ? "#111" : "#f5f5f5";
+            document.body.style.color = dark ? "#eee" : "";
             document.getElementById("card-geo").className = dark ? "map-card dark-card" : "map-card";
             document.getElementById("card-plain").className = dark ? "map-card dark-card" : "map-card";
             geo.setOptions({ ...geoOpts, darkMode: dark, background: dark ? "#111" : "#e8ecf0" });
             plain.setOptions({ ...plainOpts, darkMode: dark, background: dark ? "#111" : "#e8ecf0" });
         };
+
+        // Start in dark mode
+        setMode(true);
     </script>
 </body>
 </html>
