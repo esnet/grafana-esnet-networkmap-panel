@@ -1252,6 +1252,12 @@ export class MapCanvas extends BindableHTMLElement {
           #map-${this.instanceId} .leaflet-control-zoom-out,
           #map-${this.instanceId} .leaflet-control-attribution {
             filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+          }
+          #map-${this.instanceId} div.tooltip-hover,
+          #map-${this.instanceId} #sidebar-tooltip {
+            background: #1a1a1a;
+            color: #eee;
+            border-color: #444;
           }` : '' }
       </style>
     `;
