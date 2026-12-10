@@ -103,6 +103,51 @@ describe("Component MapPanel", () => {
             panel.prepareOptions(input);
             expect(input.darkMode).toBeUndefined();
         });
+
+        it("handles options with no layers without crashing", () => {
+            const panel = makePanel({ isDark: false });
+            expect(() => panel.prepareOptions({})).not.toThrow();
+            expect(() => panel.prepareOptions({ layers: null })).not.toThrow();
+        });
+
+        it("assembles showBadges independently for each layer in a multi-layer config", () => {
+            const panel = makePanel({ isDark: false });
+            const result = panel.prepareOptions({
+                layers: [
+                    { showBadgeQ1: true,  showBadgeMid: false, showBadgeQ3: false },
+                    { showBadgeQ1: false, showBadgeMid: true,  showBadgeQ3: true  },
+                ]
+            });
+            expect(result.layers[0].showBadges).toEqual([true,  false, false]);
+            expect(result.layers[1].showBadges).toEqual([false, true,  true ]);
+        });
+
+        it("passes edgeStyle, curveType, and badgeTemplate through untouched", () => {
+            const panel = makePanel({ isDark: false });
+            const result = panel.prepareOptions({
+                layers: [{
+                    edgeStyle: "split",
+                    curveType: "curveRoundedStep",
+                    curveStepRadius: 5,
+                    badgeTemplate: "<rect/>",
+                }]
+            });
+            const layer = result.layers[0];
+            expect(layer.edgeStyle).toBe("split");
+            expect(layer.curveType).toBe("curveRoundedStep");
+            expect(layer.curveStepRadius).toBe(5);
+            expect(layer.badgeTemplate).toBe("<rect/>");
+        });
+
+        it("Q1/Mid/Q3 booleans are the source of truth and override any pre-existing showBadges", () => {
+            // In the Grafana editor, the three booleans are what the user set.
+            // showBadges is always assembled from them, never preserved from input.
+            const panel = makePanel({ isDark: false });
+            const result = panel.prepareOptions({
+                layers: [{ showBadges: [true, true, true], showBadgeQ1: false, showBadgeMid: false, showBadgeQ3: false }]
+            });
+            expect(result.layers[0].showBadges).toEqual([false, false, false]);
+        });
     });
 
     it("should call locationService.partial when selection is cleared", async ()=>{
