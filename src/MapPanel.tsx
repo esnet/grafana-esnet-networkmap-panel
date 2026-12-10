@@ -53,6 +53,25 @@ export class MapPanel extends Component<MapPanelProps> {
     PubSub.global.subscribe(signals.RETURN_VIEWPORT, this.updateMapViewport);
   }
 
+  /** Apply Grafana-side transforms before passing options to the map canvas:
+   *  - inject darkMode from the active Grafana theme
+   *  - assemble per-layer showBadges arrays from the three individual boolean editor fields
+   */
+  prepareOptions(options: any) {
+    const isDark = this.props.theme?.isDark ?? false;
+    const out = { ...options, darkMode: isDark };
+    // Grafana editor exposes three boolean toggles; assemble into the array esmap.js expects.
+    if (out.layers) {
+      out.layers = out.layers.map((layer: any) => {
+        const q1 = layer.showBadgeQ1 ?? false;
+        const mid = layer.showBadgeMid ?? false;
+        const q3 = layer.showBadgeQ3 ?? false;
+        return { ...layer, showBadges: [q1, mid, q3] };
+      });
+    }
+    return out;
+  }
+
   setDashboardVariables() {
     let self = this;
     return function (event) {
@@ -327,7 +346,7 @@ export class MapPanel extends Component<MapPanelProps> {
 
     this.lastOptions.configurationUrl = options.configurationUrl;
 
-    this.mapCanvas.current.setOptions(options);
+    this.mapCanvas.current.setOptions(this.prepareOptions(options));
 
     this.mapCanvas.current.listen(signals.TOPOLOGY_UPDATED,() => {
         this.updateTopologyEditor(this.mapCanvas.current['topology']);
@@ -389,13 +408,13 @@ export class MapPanel extends Component<MapPanelProps> {
 
     if(changed.indexOf("topologySource") >= 0){
       if(options.topologySource !== "url"){
-        this.mapCanvas.current.setOptions(JSON.parse(JSON.stringify(options)));
+        this.mapCanvas.current.setOptions(this.prepareOptions(JSON.parse(JSON.stringify(options))));
         this.mapCanvas.current.refresh();
       }
       if(options.topologySource === "json"){
         this.mapCanvas.current.pubsub.clearTopicCallbacks(signals.TOPOLOGY_UPDATED);
         this.mapCanvas.current.setTopology(JSON.parse(this.lastTopology));
-        this.mapCanvas.current.setOptions(options, true);
+        this.mapCanvas.current.setOptions(this.prepareOptions(options), true);
         this.mapCanvas.current.listen(signals.TOPOLOGY_UPDATED,() => {
           this.updateTopologyEditor(this.mapCanvas.current['topology']);
         });
@@ -405,7 +424,7 @@ export class MapPanel extends Component<MapPanelProps> {
     this.updateMap();
 
     if (changed.length > 0) {
-      this.mapCanvas.current.setOptions(options);
+      this.mapCanvas.current.setOptions(this.prepareOptions(options));
     }
   }
 

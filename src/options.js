@@ -255,6 +255,22 @@ export const defaultEdgeTooltip = `
   </div>
 `;
 
+export const EdgeStyles = [
+  { label: 'Bidirectional (default)', value: 'bidirectional' },
+  { label: 'Split (AZ/ZA to midpoint)', value: 'split' },
+  { label: 'Unidirectional', value: 'unidirectional' },
+  { label: 'None (badges only)', value: 'none' },
+];
+
+export const CurveTypes = [
+  { label: 'Cardinal (default)', value: 'curveCardinal' },
+  { label: 'Natural', value: 'curveNatural' },
+  { label: 'Linear', value: 'curveLinear' },
+  { label: 'Basis', value: 'curveBasis' },
+  { label: 'Bump X', value: 'curveBumpX' },
+  { label: 'Rounded Step', value: 'curveRoundedStep' },
+];
+
 // Options for Layers up to the Limit
 export const LayerOptions = (()=>{
   let options = [];

@@ -17,6 +17,8 @@ import {
   defaultCustomEdgeTooltip,
   defaultCustomNodeTooltip,
   LayerOptions,
+  EdgeStyles,
+  CurveTypes,
 } from "./options";
 
 const customEditors = {
@@ -211,6 +213,87 @@ let layerOptions = {
       min: 1,
       max: 15,
       step: 0.5,
+    },
+  },
+
+  "layers[${i}].edgeStyle": {
+    editor: "select",
+    name: 'Layer ${i+1} Edge Style',
+    description: 'How to render AZ/ZA edge paths',
+    category: "Layer ${i+1}: Basic Options",
+    showIf: { "topologySource": ["autodetect", "json", "layerurls"], "layers[${i}].visible": true},
+    defaultValue: "bidirectional",
+    settings: {
+      allowCustomValue: false,
+      options: EdgeStyles,
+    },
+  },
+
+  "layers[${i}].curveType": {
+    editor: "select",
+    name: 'Layer ${i+1} Curve Algorithm',
+    description: 'D3 curve algorithm used to render edge paths',
+    category: "Layer ${i+1}: Basic Options",
+    showIf: { "topologySource": ["autodetect", "json", "layerurls"], "layers[${i}].visible": true},
+    defaultValue: "curveCardinal",
+    settings: {
+      allowCustomValue: false,
+      options: CurveTypes,
+    },
+  },
+
+  "layers[${i}].curveStepRadius": {
+    editor: "slider",
+    name: 'Layer ${i+1} Step Radius',
+    description: 'Corner radius for the Rounded Step curve (pixels)',
+    category: "Layer ${i+1}: Basic Options",
+    showIf: { "topologySource": ["autodetect", "json", "layerurls"], "layers[${i}].visible": true, "layers[${i}].curveType": "curveRoundedStep" },
+    defaultValue: 15,
+    settings: {
+      min: 1,
+      max: 50,
+      step: 1,
+    },
+  },
+
+  "layers[${i}].showBadgeQ1": {
+    editor: "boolean",
+    name: 'Layer ${i+1} Show Q1 Badge',
+    description: 'Show badge at the first-quarter (25%) position on each edge',
+    category: "Layer ${i+1}: Basic Options",
+    showIf: { "topologySource": ["autodetect", "json", "layerurls"], "layers[${i}].visible": true},
+    defaultValue: false,
+  },
+
+  "layers[${i}].showBadgeMid": {
+    editor: "boolean",
+    name: 'Layer ${i+1} Show Midpoint Badge',
+    description: 'Show badge at the midpoint (50%) position on each edge',
+    category: "Layer ${i+1}: Basic Options",
+    showIf: { "topologySource": ["autodetect", "json", "layerurls"], "layers[${i}].visible": true},
+    defaultValue: false,
+  },
+
+  "layers[${i}].showBadgeQ3": {
+    editor: "boolean",
+    name: 'Layer ${i+1} Show Q3 Badge',
+    description: 'Show badge at the third-quarter (75%) position on each edge',
+    category: "Layer ${i+1}: Basic Options",
+    showIf: { "topologySource": ["autodetect", "json", "layerurls"], "layers[${i}].visible": true},
+    defaultValue: false,
+  },
+
+  "layers[${i}].badgeTemplate": {
+    editor: "CustomTextArea",
+    name: 'Layer ${i+1} Badge Template',
+    description: 'SVG template string for edge badges. Available vars: azValue, zaValue, azColor, zaColor, azDisplayValue, zaDisplayValue, badgePosition, name, angle.',
+    category: "Layer ${i+1}: Basic Options",
+    showIf: { "topologySource": ["autodetect", "json", "layerurls"], "layers[${i}].visible": true},
+    defaultValue: "",
+    settings: {
+      useTextarea: true,
+      rows: 5,
+      isMonospaced: true,
     },
   },
 

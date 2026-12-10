@@ -22,11 +22,21 @@ export interface LayerOptions {
   nodeNameMatchField: string;
   nodeValueField: string;
   remoteUrl?: string;
+  // edge rendering options
+  edgeStyle?: string;
+  badgeTemplate?: string;
+  showBadges?: [boolean, boolean, boolean];
+  showBadgeQ1?: boolean;
+  showBadgeMid?: boolean;
+  showBadgeQ3?: boolean;
+  curveType?: string;
+  curveStepRadius?: number;
 }
 
 export interface MapOptions {
   configurationUrl: string;
   background: string;
+  darkMode?: boolean;
   initialViewStrategy: string;
   latitudeVar: string;
   layerLimit: number;

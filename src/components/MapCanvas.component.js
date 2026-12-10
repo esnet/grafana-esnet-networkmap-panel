@@ -125,6 +125,14 @@ export class MapCanvas extends BindableHTMLElement {
         `layers[${i}].autodetect.srcNameColumn`,
         `layers[${i}].autodetect.srcLatitudeColumn`,
         `layers[${i}].autodetect.srcLongitudeColumn`,
+        `layers[${i}].edgeStyle`,
+        `layers[${i}].badgeTemplate`,
+        `layers[${i}].showBadges`,
+        `layers[${i}].showBadgeQ1`,
+        `layers[${i}].showBadgeMid`,
+        `layers[${i}].showBadgeQ3`,
+        `layers[${i}].curveType`,
+        `layers[${i}].curveStepRadius`,
       ]);
     }
     this._urlMaskedOptions = {

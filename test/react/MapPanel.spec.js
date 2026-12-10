@@ -49,6 +49,62 @@ describe("Component MapPanel", () => {
         // once for 'clear selection' at startup, then for set selection on click
         expect(locationService.partial).toHaveBeenCalledTimes(2);
     })
+    describe("prepareOptions()", () => {
+        function makePanel(themeOverride) {
+            const opts = JSON.parse(JSON.stringify(OPTIONS));
+            const props = {
+                options: opts,
+                theme: themeOverride,
+                fieldConfig: { defaults: { thresholds: { steps: [] } } },
+                replaceVariables: function(){},
+                data: { state: "loading", series: [] },
+                onOptionsChange: function(){},
+                eventBus: { getStream(){ return {subscribe: function(){}} } }
+            };
+            // Instantiate without mounting so we can call prepareOptions directly
+            return new MapPanel(props);
+        }
+
+        it("injects darkMode:true when theme.isDark is true", () => {
+            const panel = makePanel({ isDark: true });
+            const result = panel.prepareOptions({ layers: [] });
+            expect(result.darkMode).toBe(true);
+        });
+
+        it("injects darkMode:false when theme.isDark is false", () => {
+            const panel = makePanel({ isDark: false });
+            const result = panel.prepareOptions({ layers: [] });
+            expect(result.darkMode).toBe(false);
+        });
+
+        it("injects darkMode:false when theme is absent (no-crash)", () => {
+            const panel = makePanel(undefined);
+            const result = panel.prepareOptions({ layers: [] });
+            expect(result.darkMode).toBe(false);
+        });
+
+        it("assembles showBadges array from Q1/Mid/Q3 booleans", () => {
+            const panel = makePanel({ isDark: false });
+            const result = panel.prepareOptions({
+                layers: [{ showBadgeQ1: true, showBadgeMid: false, showBadgeQ3: true }]
+            });
+            expect(result.layers[0].showBadges).toEqual([true, false, true]);
+        });
+
+        it("defaults missing badge booleans to false", () => {
+            const panel = makePanel({ isDark: false });
+            const result = panel.prepareOptions({ layers: [{}] });
+            expect(result.layers[0].showBadges).toEqual([false, false, false]);
+        });
+
+        it("does not mutate the input options object", () => {
+            const panel = makePanel({ isDark: true });
+            const input = { layers: [{ showBadgeQ1: true }] };
+            panel.prepareOptions(input);
+            expect(input.darkMode).toBeUndefined();
+        });
+    });
+
     it("should call locationService.partial when selection is cleared", async ()=>{
         spyOn(locationService, "partial");
         await act(async () => {
